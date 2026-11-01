@@ -10,9 +10,9 @@ marts 데이터셋의 표 29개를 개인 GCP 래퍼(scripts/bq.sh)로 읽어 �
 출력(계약은 docs/dashboard.md §4):
     index.json                     meta + files + 첫 화면 표(고정 이름)
     <표>.<해시8>.json              지연 표(행 배열)
-    person_day.<해시8>.bin         행당 8바이트 고정 바이너리
-    person_day.<해시8>.pdz         위 바이너리의 gzip -9(전송용, 로더가 브라우저에서 푼다)
-    person_day.meta.<해시8>.json   base_date·codes·rows·비트 배치
+    agg_traffic_person_daily.<해시8>.bin         행당 8바이트 고정 바이너리
+    agg_traffic_person_daily.<해시8>.pdz         위 바이너리의 gzip -9(전송용, 로더가 브라우저에서 푼다)
+    agg_traffic_person_daily.meta.<해시8>.json   base_date·codes·rows·비트 배치
 """
 
 from __future__ import annotations
@@ -36,24 +36,24 @@ SEG = ["channel1", "device_platform", "member_seg"]
 
 # 화면이 필요할 때 따로 받는 표. 나머지 표는 index.json 에 넣는다.
 LAZY = [
-    "hourly_metrics",
-    "daily_channel",
-    "daily_venue",
-    "daily_event",
-    "weekly_path",
-    "daily_search",
-    "daily_query",
-    "exp_ranker_request",
-    "ranker_eval",
+    "agg_traffic_hourly",
+    "agg_traffic_channel_daily",
+    "lst_venue_daily",
+    "lst_event_daily",
+    "agg_funnel_path_weekly",
+    "agg_search_daily",
+    "lst_search_query_daily",
+    "exp_search_ranker_request",
+    "ml_ranker_pair_eval",
 ]
 
-# person_day.bin 비트 배치: (필드, 워드, 시작 비트, 비트 수). 리틀엔디언 Uint32 2개 = 행당 8바이트.
+# agg_traffic_person_daily.bin 비트 배치: (필드, 워드, 시작 비트, 비트 수). 리틀엔디언 Uint32 2개 = 행당 8바이트.
 PD_BITS = [("pk", 0, 0, 20), ("d", 0, 20, 9), ("c", 0, 29, 1), ("p", 0, 30, 2), ("m", 1, 0, 1), ("f", 1, 1, 16)]
 HASHED = re.compile(r"^[a-z_]+(\.meta)?\.[0-9a-f]{8}\.(json|bin|pdz)$")
 
 # 표 이름 → (열 목록, 정렬 열). 열 이름은 docs/architecture.md §2 marts 와 docs/dashboard.md 계약을 따른다.
 TABLES: dict[str, tuple[list[str], list[str]]] = {
-    "ranker_eval": (
+    "ml_ranker_pair_eval": (
         [
             "query_norm",
             "query_intent",
@@ -64,22 +64,22 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
             "label",
             "n_labels",
             "popularity",
-            "v1_match",
+            "is_v1_match",
             "model_score",
             "rank_popularity",
             "rank_model",
         ],
         ["query_norm", "item_type", "item_id"],
     ),
-    "ranker_query_eval": (
-        ["query_norm", "query_intent", "query_term", "v1_match", "requests", "zero_results"],
+    "ml_ranker_query_eval": (
+        ["query_norm", "query_intent", "query_term", "is_v1_match", "requests", "zero_results"],
         ["query_norm"],
     ),
-    "ranker_feature": (
+    "ml_ranker_feature": (
         ["model_version", "feature", "feature_group", "gain", "gain_share", "splits"],
         ["feature"],
     ),
-    "daily_search": (
+    "agg_search_daily": (
         [
             "kst_date",
             "query_intent",
@@ -100,7 +100,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date", "query_intent", "ranker_version"],
     ),
-    "daily_query": (
+    "lst_search_query_daily": (
         [
             "kst_date",
             "query_norm",
@@ -115,7 +115,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date", "query_norm"],
     ),
-    "exp_ranker_request": (
+    "exp_search_ranker_request": (
         [
             "kst_date",
             "request_id",
@@ -131,11 +131,11 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
             "is_reformulated",
             "latency_ms",
             "is_session_first",
-            "session_applied",
+            "did_session_apply",
         ],
         ["kst_date", "request_id"],
     ),
-    "weekly_eval_ops": (
+    "agg_eval_ops_weekly": (
         [
             "week_start",
             "requester",
@@ -157,7 +157,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["week_start", "requester", "rater_group", "guideline_version"],
     ),
-    "weekly_rater": (
+    "lst_eval_rater_weekly": (
         [
             "week_start",
             "rater_id",
@@ -173,7 +173,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["week_start", "rater_id", "requester"],
     ),
-    "weekly_batch": (
+    "lst_eval_batch_weekly": (
         [
             "week_start",
             "batch_id",
@@ -193,7 +193,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["week_start", "batch_id"],
     ),
-    "daily_metrics": (
+    "agg_traffic_daily": (
         [
             "kst_date",
             *SEG,
@@ -215,11 +215,11 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date"],
     ),
-    "hourly_metrics": (
+    "agg_traffic_hourly": (
         ["kst_date", "kst_hour", *SEG, "persons", "sessions", "applies", "pay_count"],
         ["kst_date", "kst_hour"],
     ),
-    "daily_channel": (
+    "agg_traffic_channel_daily": (
         [
             "kst_date",
             "channel1",
@@ -237,7 +237,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date"],
     ),
-    "daily_ad": (
+    "agg_ads_campaign_daily": (
         [
             "kst_date",
             "campaign_id",
@@ -256,7 +256,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date", "campaign_id"],
     ),
-    "daily_event": (
+    "lst_event_daily": (
         [
             "kst_date",
             "event_id",
@@ -272,32 +272,32 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date", "event_id"],
     ),
-    "daily_venue": (
+    "lst_venue_daily": (
         ["kst_date", "venue_id", "venue_name", "region", "genre", "detail_viewers", "applies", "pay_count"],
         ["kst_date", "venue_id"],
     ),
-    "funnel_daily": (["kst_date", "step", *SEG, "persons"], ["kst_date"]),
-    "weekly_cohort": (
+    "agg_funnel_daily": (["kst_date", "step", *SEG, "persons"], ["kst_date"]),
+    "coh_traffic_weekly": (
         ["cohort_week", "week_offset", *SEG, "cohort_size", "retained"],
         ["cohort_week", "week_offset"],
     ),
-    "monthly_cohort": (
+    "coh_traffic_monthly": (
         ["cohort_month", "month_offset", "member_seg", "cohort_size", "retained"],
         ["cohort_month", "month_offset"],
     ),
-    "weekly_activity": (
+    "agg_traffic_weekly": (
         ["week_start", *SEG, "wau", "new_persons", "returning_persons", "two_plus_days"],
         ["week_start"],
     ),
-    "weekly_audience_funnel": (
+    "agg_funnel_audience_weekly": (
         ["week_start", "audience_id", "step", *SEG, "persons"],
         ["week_start", "audience_id"],
     ),
-    "weekly_path": (
+    "agg_funnel_path_weekly": (
         ["week_start", *SEG, "step", "from_screen", "to_screen", "sessions"],
         ["week_start", "step"],
     ),
-    "monthly_summary": (
+    "agg_summary_monthly": (
         [
             "month",
             "persons",
@@ -321,7 +321,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["month"],
     ),
-    "daily_revenue": (
+    "agg_revenue_daily": (
         [
             "kst_date",
             "kind",
@@ -337,7 +337,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date", "kind", "fee_tier"],
     ),
-    "daily_subscription": (
+    "agg_member_subscription_daily": (
         [
             "kst_date",
             "active_subscribers",
@@ -350,7 +350,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date"],
     ),
-    "daily_venue_registry": (
+    "agg_venue_district_daily": (
         [
             "kst_date",
             "region",
@@ -364,7 +364,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["kst_date", "region"],
     ),
-    "venue_registry": (
+    "lst_venue_snapshot": (
         [
             "venue_id",
             "name",
@@ -388,7 +388,7 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["venue_id"],
     ),
-    "monthly_contract": (
+    "agg_venue_contract_monthly": (
         [
             "month",
             "plan",
@@ -408,11 +408,11 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
         ],
         ["month", "plan"],
     ),
-    "contract_cohort": (
+    "coh_venue_contract_monthly": (
         ["cohort_month", "month_offset", "cohort_size", "retained", "mrr_retained"],
         ["cohort_month", "month_offset"],
     ),
-    "subscription_cohort": (
+    "coh_member_subscription_monthly": (
         ["cohort_month", "month_offset", "cohort_size", "retained"],
         ["cohort_month", "month_offset"],
     ),
@@ -485,12 +485,12 @@ BOOL_COLS = {
     "is_clicked",
     "is_reformulated",
     "is_session_first",
-    "session_applied",
-    "v1_match",
+    "did_session_apply",
+    "is_v1_match",
 }
 MONTH_COLS = {"cohort_month", "month"}
-# 표마다 타입이 다른 열: weekly_path.step 은 정수 1~4 (funnel_daily.step 은 문자열)
-INT_OVERRIDE: dict[str, set[str]] = {"weekly_path": {"step"}}
+# 표마다 타입이 다른 열: agg_funnel_path_weekly.step 은 정수 1~4 (agg_funnel_daily.step 은 문자열)
+INT_OVERRIDE: dict[str, set[str]] = {"agg_funnel_path_weekly": {"step"}}
 
 
 def query(sql: str) -> list[dict]:
@@ -537,8 +537,8 @@ def coerce(col: str, value: str | None, table: str = "") -> object:
     return int(value)
 
 
-def person_day() -> dict:
-    """marts.person_day 를 열 배열 형식으로 압축한다.
+def agg_traffic_person_daily() -> dict:
+    """marts.agg_traffic_person_daily 를 열 배열 형식으로 압축한다.
 
     d 는 base_date 로부터의 일수, c·p·m 은 codes 의 인덱스, f 는 플래그 비트 정수다.
 
@@ -547,10 +547,10 @@ def person_day() -> dict:
     """
     rows = query(
         "SELECT CAST(kst_date AS STRING) AS kst_date, person_key, channel1, device_platform, member_seg, flags "
-        f"FROM {DATASET}.person_day ORDER BY kst_date, person_key"
+        f"FROM {DATASET}.agg_traffic_person_daily ORDER BY kst_date, person_key"
     )
     if not rows:
-        raise SystemExit("person_day 가 비어 있다 — 마트 적재를 먼저 확인")
+        raise SystemExit("agg_traffic_person_daily 가 비어 있다 — 마트 적재를 먼저 확인")
     codes = {
         "c": sorted({r["channel1"] for r in rows}),
         "p": sorted({r["device_platform"] for r in rows}),
@@ -600,10 +600,10 @@ def check_gate() -> None:
 
 
 def fetch() -> dict:
-    """검사 게이트를 확인한 뒤 마트를 읽어 합친 사전(meta + 표 + person_day)을 만든다.
+    """검사 게이트를 확인한 뒤 마트를 읽어 합친 사전(meta + 표 + agg_traffic_person_daily)을 만든다.
 
     Returns:
-        {"meta", <표>: 행 배열, "person_day": 열 배열 사전}.
+        {"meta", <표>: 행 배열, "agg_traffic_person_daily": 열 배열 사전}.
     """
     check_gate()
     out: dict[str, object] = {}
@@ -615,12 +615,12 @@ def fetch() -> dict:
         out[table] = [{c: coerce(c, r.get(c), table) for c in cols} for r in rows]
         print(f"{table:22s} {len(out[table]):>8,d}")
 
-    out["person_day"] = person_day()
-    print(f"{'person_day':22s} {len(out['person_day']['rows']):>8,d}")
+    out["agg_traffic_person_daily"] = agg_traffic_person_daily()
+    print(f"{'agg_traffic_person_daily':22s} {len(out['agg_traffic_person_daily']['rows']):>8,d}")
 
-    dates = [r["kst_date"] for r in out["daily_metrics"]]
+    dates = [r["kst_date"] for r in out["agg_traffic_daily"]]
     if not dates:
-        raise SystemExit("daily_metrics 가 비어 있다 — 마트 적재를 먼저 확인")
+        raise SystemExit("agg_traffic_daily 가 비어 있다 — 마트 적재를 먼저 확인")
     meta = {
         "to_date": max(dates),
         "from_date": min(dates),
@@ -632,7 +632,7 @@ def fetch() -> dict:
 
 
 def pack_person_day(pd: dict) -> tuple[bytes, dict]:
-    """열 배열 person_day 를 행당 8바이트 바이너리와 메타로 바꾼다.
+    """열 배열 agg_traffic_person_daily 를 행당 8바이트 바이너리와 메타로 바꾼다.
 
     Args:
         pd: {"base_date", "cols", "codes", "rows"} 사전. rows 는 날짜·사람 키 순.
@@ -649,7 +649,7 @@ def pack_person_day(pd: dict) -> tuple[bytes, dict]:
         for name, wi, lo, n in PD_BITS:
             v = r[ix[name]]
             if not 0 <= v < (1 << n):
-                raise SystemExit(f"person_day.{name}={v} 가 {n}비트를 넘는다 — PD_BITS 를 늘린다")
+                raise SystemExit(f"agg_traffic_person_daily.{name}={v} 가 {n}비트를 넘는다 — PD_BITS 를 늘린다")
             w[wi] |= v << lo
         words.extend(w)
     if sys.byteorder == "big":
@@ -675,7 +675,7 @@ def hashed(stem: str, body: bytes, ext: str) -> str:
 
 
 def split(data: dict, out_dir: Path) -> None:
-    """합친 사전을 index.json + 지연 표 + person_day 바이너리로 나눠 쓴다.
+    """합친 사전을 index.json + 지연 표 + agg_traffic_person_daily 바이너리로 나눠 쓴다.
 
     출력 폴더에 남은 이전 해시 파일은 지운다(이번에 쓴 파일과 index.json 만 남긴다).
 
@@ -691,19 +691,19 @@ def split(data: dict, out_dir: Path) -> None:
         body = dump(data[key])
         files[key] = hashed(key, body, "json")
         blobs[files[key]] = body
-    if data.get("person_day"):
-        bin_body, pd_meta = pack_person_day(data["person_day"])
+    if data.get("agg_traffic_person_daily"):
+        bin_body, pd_meta = pack_person_day(data["agg_traffic_person_daily"])
         meta_body = dump(pd_meta)
         gz_body = gzip.compress(bin_body, compresslevel=9, mtime=0)
-        files["person_day"] = hashed("person_day", bin_body, "bin")
-        files["person_day_gz"] = hashed("person_day", gz_body, "pdz")
-        files["person_day_meta"] = hashed("person_day.meta", meta_body, "json")
-        blobs[files["person_day"]] = bin_body
+        files["agg_traffic_person_daily"] = hashed("agg_traffic_person_daily", bin_body, "bin")
+        files["person_day_gz"] = hashed("agg_traffic_person_daily", gz_body, "pdz")
+        files["person_day_meta"] = hashed("agg_traffic_person_daily.meta", meta_body, "json")
+        blobs[files["agg_traffic_person_daily"]] = bin_body
         blobs[files["person_day_gz"]] = gz_body
         blobs[files["person_day_meta"]] = meta_body
 
     index = {"meta": data["meta"], "files": files}
-    index.update({k: v for k, v in data.items() if k not in ("meta", "person_day", *LAZY)})
+    index.update({k: v for k, v in data.items() if k not in ("meta", "agg_traffic_person_daily", *LAZY)})
     index_body = dump(index)
 
     out_dir.mkdir(parents=True, exist_ok=True)

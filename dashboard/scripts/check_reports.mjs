@@ -8,7 +8,7 @@ import { chromium } from 'playwright'
 const BASE = process.env.NP_BASE ?? 'http://127.0.0.1:4173/'
 const DATA = new URL('../public/data/', import.meta.url).pathname
 const index = JSON.parse(readFileSync(`${DATA}index.json`, 'utf8'))
-const search = JSON.parse(readFileSync(`${DATA}${index.files.daily_search}`, 'utf8'))
+const search = JSON.parse(readFileSync(`${DATA}${index.files.agg_search_daily}`, 'utf8'))
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`
 const sign = (s) => (s.startsWith('-') ? `-${s.slice(1)}` : s === '0.0' || s === '0.00' ? s : `+${s}`)
@@ -29,7 +29,7 @@ const pText = (p) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
 const K = ['searches', 'zero_result_searches']
 
 // E1 — 랭킹 A/B 결과 보고. 요청 단위 실험 마트 → 기기별 분자·분모 합 → 델타 방법 분산(화면 lib/experiments.ts 와 따로 구현)
-const exp = JSON.parse(readFileSync(`${DATA}${index.files.exp_ranker_request}`, 'utf8'))
+const exp = JSON.parse(readFileSync(`${DATA}${index.files.exp_search_ranker_request}`, 'utf8'))
 const RUN = ['2026-07-13', '2026-07-26']
 const run = exp.filter((r) => r.kst_date >= RUN[0] && r.kst_date <= RUN[1])
 const b01 = (v) => (v ? 1 : 0)
@@ -42,7 +42,7 @@ const MET = {
   reform: { num: (r) => b01(r.is_reformulated), den: () => 1, f: pct, d: pp, bd: ppb },
   ctr: { num: (r) => b01(r.is_clicked), den: (r) => b01(!r.is_zero_result), f: pct, d: pp, bd: ppb },
   apply: {
-    num: (r) => b01(r.session_applied),
+    num: (r) => b01(r.did_session_apply),
     den: (r) => b01(r.is_session_first),
     f: pct2,
     d: (v) => `${sign((v * 100).toFixed(2))}%p`,
@@ -96,7 +96,7 @@ e1.p95 = { cells: [q95('control'), q95('treatment')] }
 // X1 — 지침 개정 전·후(마지막 완료 주까지)
 const toDate = index.meta.to_date
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
-const ops = index.weekly_eval_ops.filter((r) => addDays(r.week_start, 6) <= toDate)
+const ops = index.agg_eval_ops_weekly.filter((r) => addDays(r.week_start, 6) <= toDate)
 const OK = ['labels', 'rework_labels', 'handle_seconds', 'gold_labels', 'gold_correct', 'final_labels', 'label_pairs', 'agree_pairs', 'labels_g0', 'labels_g1', 'labels_g2', 'labels_g3']
 const g = (v) => add(ops.filter((r) => r.guideline_version === v), OK)
 const kap = (t) => {
@@ -184,7 +184,7 @@ const eq = (name, got, want) => {
 }
 
 // D1 — 실패 검색어 발견(평가 착수 전 28일). 검색어별 합 → 20건 이상 ∧ 0건 30% 이상, 편입일은 기간 시작 ~ 끝 + 7일의 첫 eval_dates
-const query = JSON.parse(readFileSync(`${DATA}${index.files.daily_query}`, 'utf8'))
+const query = JSON.parse(readFileSync(`${DATA}${index.files.lst_search_query_daily}`, 'utf8'))
 const D1_FROM = '2026-03-04'
 const D1_TO = '2026-03-31'
 const qsum = new Map()
@@ -276,7 +276,7 @@ for (const [head, want] of Object.entries(check.guard)) {
 }
 
 // M1 — 순위 모델 오프라인 평가. 기준선 검색어 마트 합계와, 쌍 마트에서 검색어별로 다시 센 NDCG@10(화면 reports/M1.tsx 와 따로 구현)
-const rq = index.ranker_query_eval ?? []
+const rq = index.ml_ranker_query_eval ?? []
 const rqSum = (f) => rq.filter(f).reduce((a, r) => [a[0] + r.requests, a[1] + r.zero_results], [0, 0])
 const [mReq, mZero] = rqSum(() => true)
 const [mLeft] = rqSum((r) => r.query_intent === 'other')
@@ -286,7 +286,7 @@ const m1sum = [
   [`${n0(mZero)} (${pct(mZero / mReq)})`, `${n0(mLeft)} (${pct(mLeft / mReq)})`],
   ['—', `${n0(mLinked)} (${pct(mLinked / mZero)})`],
 ]
-const rk = JSON.parse(readFileSync(`${DATA}${index.files.ranker_eval}`, 'utf8'))
+const rk = JSON.parse(readFileSync(`${DATA}${index.files.ml_ranker_pair_eval}`, 'utf8'))
 const byQ = new Map()
 for (const r of rk) byQ.set(r.query_norm, [...(byQ.get(r.query_norm) ?? []), r])
 const gainAt = (labels) => {

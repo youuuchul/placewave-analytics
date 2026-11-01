@@ -19,7 +19,7 @@ interface VenueRow {
 }
 
 export default function Venues({ data, s, range }: TabProps) {
-  const vL = useTable(data, 'daily_venue')
+  const vL = useTable(data, 'lst_venue_daily')
   const dv = ready(vL) ?? []
   const w = waitOf(vL)
   const rows = useMemo(

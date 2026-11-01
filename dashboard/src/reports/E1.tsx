@@ -170,7 +170,7 @@ export default function E1({ rows }: { rows: ExpRankerRequest[] }) {
         clicked.filter((r) => (r.first_click_position ?? 99) <= 3).length,
         g.filter((r) => r.is_reformulated).length,
         g.filter((r) => r.is_session_first).length,
-        g.filter((r) => r.session_applied).length,
+        g.filter((r) => r.did_session_apply).length,
       ]
     }),
   )
@@ -316,10 +316,10 @@ export default function E1({ rows }: { rows: ExpRankerRequest[] }) {
 
       <Block title="데이터셋 구성">
         <Dataset
-          path={['raw.search_log · raw.search_click_log', 'staging.int_search', 'marts.exp_ranker_request']}
+          path={['raw.search_log · raw.search_click_log', 'staging.int_search_request', 'marts.exp_search_ranker_request']}
           grain={
             <>
-              <span className="font-mono text-[12.5px]">exp_ranker_request</span> 1행 = 검색 요청 1건(세션 시작일 6/22~7/26). 배정 열 arm 은 기기 해시 규칙을 실험
+              <span className="font-mono text-[12.5px]">exp_search_ranker_request</span> 1행 = 검색 요청 1건(세션 시작일 6/22~7/26). 배정 열 arm 은 기기 해시 규칙을 실험
               전 기간에도 붙인 값, 기기 단위 클러스터 분석용 client_id 포함
             </>
           }
@@ -330,7 +330,7 @@ export default function E1({ rows }: { rows: ExpRankerRequest[] }) {
             ['상위 3위 클릭 비중', 'first_click_position ≤ 3', 'is_clicked'],
             ['재검색률', 'is_reformulated', '요청'],
             ['결과 클릭률', 'is_clicked', 'NOT is_zero_result'],
-            ['검색 세션 신청 전환', 'session_applied', 'is_session_first'],
+            ['검색 세션 신청 전환', 'did_session_apply', 'is_session_first'],
             ['응답 시간 p95', 'latency_ms 95번째 백분위수', '—'],
           ]}
           rule={`세션 시작일 ${AB.run[0]} ~ ${AB.run[1]}. 비율 지표는 기기별 분자·분모 합으로 델타 방법 분산, p95 는 기기 부트스트랩`}

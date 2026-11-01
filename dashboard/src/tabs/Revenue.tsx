@@ -45,7 +45,7 @@ interface TierRow {
 }
 
 export default function Revenue({ data, set, range }: TabProps) {
-  const rows = data.daily_revenue
+  const rows = data.agg_revenue_daily
   const cur = useMemo(() => (rows ? sumRevenue(rows, range.from, range.to) : null), [rows, range.from, range.to])
   const prev = useMemo(() => (rows ? sumRevenue(rows, range.prevFrom, range.prevTo) : null), [rows, range.prevFrom, range.prevTo])
   const disc = useMemo(() => (rows ? discountSeries(rows, range) : []), [rows, range.from, range.to, range.days])

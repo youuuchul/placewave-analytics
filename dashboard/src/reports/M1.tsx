@@ -269,12 +269,12 @@ export default function M1({
 
       <Block title="데이터셋 구성">
         <Dataset
-          path={['staging.int_label · int_search', 'staging.ml_ranker_pairs', 'ranker/train.py → raw.ml_*', 'marts.ranker_eval · ranker_query_eval · ranker_feature']}
+          path={['staging.int_eval_label · int_search_request', 'staging.int_ranker_train_pair', 'ranker/train.py → raw.ml_*', 'marts.ml_ranker_pair_eval · ml_ranker_query_eval · ml_ranker_feature']}
           grain={
             <>
-              <span className="font-mono text-[12.5px]">ranker_eval</span> 1행 = 검색어 × 후보(정답 등급·묶음·방식별 순위) ·{' '}
-              <span className="font-mono text-[12.5px]">ranker_query_eval</span> 1행 = 기준선 2주 검색어(요청·기존 0건·새 해석) ·{' '}
-              <span className="font-mono text-[12.5px]">ranker_feature</span> 1행 = 피처
+              <span className="font-mono text-[12.5px]">ml_ranker_pair_eval</span> 1행 = 검색어 × 후보(정답 등급·묶음·방식별 순위) ·{' '}
+              <span className="font-mono text-[12.5px]">ml_ranker_query_eval</span> 1행 = 기준선 2주 검색어(요청·기존 0건·새 해석) ·{' '}
+              <span className="font-mono text-[12.5px]">ml_ranker_feature</span> 1행 = 피처
             </>
           }
           measures={[

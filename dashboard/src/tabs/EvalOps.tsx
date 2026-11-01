@@ -45,7 +45,7 @@ export function kappa(t: Ops): number | null {
 
 export function evalWeeks(data: Data): string[] {
   const set = new Set<string>()
-  for (const r of data.weekly_eval_ops ?? []) if (addDays(r.week_start, 6) <= data.meta.to_date) set.add(r.week_start)
+  for (const r of data.agg_eval_ops_weekly ?? []) if (addDays(r.week_start, 6) <= data.meta.to_date) set.add(r.week_start)
   return [...set].sort()
 }
 
@@ -68,7 +68,7 @@ export function riskIds(all: WeeklyBatch[], perDay: number): Set<string> {
 /** 그 주 끝 기준 팀 처리량: 그 주와 전주 완료 과제 ÷ 14 (부서 필터 전). */
 export function teamPace(data: Data, wk: string): number {
   const prev = addDays(wk, -7)
-  const n = (data.weekly_eval_ops ?? [])
+  const n = (data.agg_eval_ops_weekly ?? [])
     .filter((r) => r.week_start === wk || r.week_start === prev)
     .reduce((a, r) => a + r.tasks_completed, 0)
   return n / 14
@@ -111,14 +111,14 @@ export default function EvalOps({ data, s }: { data: Data; s: Pick<State, 'wk' |
   const rq = (r: { requester: string }) => s.rq === 'all' || r.requester === s.rq
   const zero = Object.fromEntries(OPS_KEYS.map((k) => [k, 0])) as Ops
 
-  const ops = useMemo(() => (data.weekly_eval_ops ?? []).filter(rq), [data, s.rq])
+  const ops = useMemo(() => (data.agg_eval_ops_weekly ?? []).filter(rq), [data, s.rq])
   const byWeek = useMemo(() => groupSum(ops, (r) => r.week_start, [...OPS_KEYS]), [ops])
   const cur = byWeek.get(wk) ?? zero
   const prev = byWeek.get(prevWk) ?? zero
 
   const raters = (w: string): RaterRow[] => {
     const m = new Map<string, RaterRow>()
-    for (const r of (data.weekly_rater ?? []) as WeeklyRater[]) {
+    for (const r of (data.lst_eval_rater_weekly ?? []) as WeeklyRater[]) {
       if (r.week_start !== w || !rq(r)) continue
       const z = m.get(r.rater_id) ?? {
         rater_id: r.rater_id,
@@ -147,7 +147,7 @@ export default function EvalOps({ data, s }: { data: Data; s: Pick<State, 'wk' |
   const low = (r: RaterRow) => r.gold_labels >= LOW_MIN_GOLD && r.gold_correct / r.gold_labels < LOW_ACC
   const perHour = (r: RaterRow) => (r.handle_seconds > 0 ? r.labels / (r.handle_seconds / 3600) : 0)
 
-  const weekBatches = (w: string) => ((data.weekly_batch ?? []) as WeeklyBatch[]).filter((b) => b.week_start === w)
+  const weekBatches = (w: string) => ((data.lst_eval_batch_weekly ?? []) as WeeklyBatch[]).filter((b) => b.week_start === w)
   const riskCur = riskIds(weekBatches(wk), teamPace(data, wk))
   const riskPrev = riskIds(weekBatches(prevWk), teamPace(data, prevWk))
   const bCur = weekBatches(wk).filter(rq)

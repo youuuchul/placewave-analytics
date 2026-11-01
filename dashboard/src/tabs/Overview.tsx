@@ -101,15 +101,15 @@ function subAt(rows: DailySubscription[] | undefined, d: string): DailySubscript
 
 export default function Overview({ data, s, set, range }: TabProps) {
   const seg = segFilter(s)
-  const m = useMemo(() => data.daily_metrics.filter(seg), [data, s.ch, s.pf, s.ms])
+  const m = useMemo(() => data.agg_traffic_daily.filter(seg), [data, s.ch, s.pf, s.ms])
   const cur = sum(inRange(m, range.from, range.to), [...KEYS])
   const prev = sum(inRange(m, range.prevFrom, range.prevTo), [...KEYS])
   const d = (k: (typeof KEYS)[number], goodUp = true) => delta(data, range, cur[k], prev[k], goodUp)
 
   const segState = { ch: s.ch, pf: s.pf, ms: s.ms }
-  const pdL = useTable(data, 'person_day')
-  const hourL = useTable(data, 'hourly_metrics', range.oneDay)
-  const venueL = useTable(data, 'daily_venue')
+  const pdL = useTable(data, 'agg_traffic_person_daily')
+  const hourL = useTable(data, 'agg_traffic_hourly', range.oneDay)
+  const venueL = useTable(data, 'lst_venue_daily')
   const pd = ready(pdL)
   const visitors = (from: string, to: string, fallback: number) =>
     pd ? (uniquePersons(pd, from, to, F.visited, segState).get('') ?? 0) : fallback
@@ -122,12 +122,12 @@ export default function Overview({ data, s, set, range }: TabProps) {
   const status = useMemo(() => {
     const to = data.meta.to_date
     let members = 0
-    for (const r of data.daily_metrics) if (r.kst_date <= to) members += r.signups
+    for (const r of data.agg_traffic_daily) if (r.kst_date <= to) members += r.signups
     const dv = ready(venueL)
     const venues = dv ? new Set(dv.filter((r) => r.kst_date <= to).map((r) => r.venue_id)).size : null
     let registered: number | null = null
     let partners: number | null = null
-    const reg = data.daily_venue_registry
+    const reg = data.agg_venue_district_daily
     if (reg?.length) {
       const last = reg.reduce((a, r) => (r.kst_date <= to && r.kst_date > a ? r.kst_date : a), '')
       registered = 0
@@ -142,15 +142,15 @@ export default function Overview({ data, s, set, range }: TabProps) {
   }, [data, venueL])
 
   const segOn = s.ch !== 'all' || s.pf !== 'all' || s.ms !== 'all'
-  const rev = data.daily_revenue
+  const rev = data.agg_revenue_daily
   const rCur = rev ? sumRevenue(rev, range.from, range.to) : null
   const rPrev = rev ? sumRevenue(rev, range.prevFrom, range.prevTo) : null
 
   const vs = vsLabel(data, range)
-  const subEnd = subAt(data.daily_subscription, range.to)
-  const subPrev = subAt(data.daily_subscription, range.prevTo)
+  const subEnd = subAt(data.agg_member_subscription_daily, range.to)
+  const subPrev = subAt(data.agg_member_subscription_daily, range.prevTo)
   const money = !segOn && rCur && rPrev ? { cur: rCur, prev: rPrev } : null
-  const pDays = useMemo(() => partnerDays(data.daily_venue_registry), [data])
+  const pDays = useMemo(() => partnerDays(data.agg_venue_district_daily), [data])
   const pEnd = lastAt(pDays, range.to)
   const pPrevEnd = lastAt(pDays, range.prevTo)
   const pSum = (from: string, to: string) => pDays.filter((r) => r.kst_date >= from && r.kst_date <= to).reduce((a, r) => a + r.churned_contracts, 0)
@@ -167,8 +167,8 @@ export default function Overview({ data, s, set, range }: TabProps) {
     { label: '플랜 MRR', unit: '원', cur: pEnd?.mrr ?? null, prev: pPrevEnd?.mrr ?? null, format: won },
     { label: '파트너 거래액 비중', unit: '', cur: share(rCur), prev: share(rPrev), format: (v) => pct(v), rate: true },
   ]
-  const sCur = subSum(data.daily_subscription, range.from, range.to)
-  const sPrev = subSum(data.daily_subscription, range.prevFrom, range.prevTo)
+  const sCur = subSum(data.agg_member_subscription_daily, range.from, range.to)
+  const sPrev = subSum(data.agg_member_subscription_daily, range.prevFrom, range.prevTo)
   const subTiles: FixedTile[] = [
     { label: '활성 구독자', unit: '명', cur: subEnd?.active_subscribers ?? null, prev: subPrev?.active_subscribers ?? null },
     { label: '신규 구독', unit: '건', cur: sCur?.new ?? null, prev: sPrev?.new ?? null },
@@ -177,7 +177,7 @@ export default function Overview({ data, s, set, range }: TabProps) {
   ]
 
   const card = {
-    daily: data.daily_metrics,
+    daily: data.agg_traffic_daily,
     hourly: ready(hourL) ?? [],
     persons: pd,
     hourWait: range.oneDay ? waitOf(hourL) : null,
@@ -256,12 +256,12 @@ export default function Overview({ data, s, set, range }: TabProps) {
       <TrendCard title="결제" metrics={PAY} {...card} fixedTiles={segOn ? undefined : payTiles} />
       <TrendCard title="방문자" metrics={VISITORS} {...card} personWait={waitOf(pdL)} />
       <TrendCard title="가입" metrics={SIGNUP} {...card} axes={['ch', 'pf']} />
-      {!segOn && data.daily_subscription && (
+      {!segOn && data.agg_member_subscription_daily && (
         <TrendCard
           title="활성 구독자"
           metrics={SUBS}
           {...card}
-          daily={data.daily_subscription}
+          daily={data.agg_member_subscription_daily}
           hourly={[]}
           persons={undefined}
           fixedTiles={subTiles}

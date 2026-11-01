@@ -12,12 +12,12 @@ import type { TabProps } from './common'
 
 export function completeWeeks(data: Data): string[] {
   const set = new Set<string>()
-  for (const r of data.weekly_activity) if (addDays(r.week_start, 6) <= data.meta.to_date) set.add(r.week_start)
+  for (const r of data.agg_traffic_weekly) if (addDays(r.week_start, 6) <= data.meta.to_date) set.add(r.week_start)
   return [...set].sort()
 }
 
 export function summaryMonths(data: Data): string[] {
-  return data.monthly_summary.map((r) => r.month).sort()
+  return data.agg_summary_monthly.map((r) => r.month).sort()
 }
 
 export function defaultMonth(data: Data): string {
@@ -49,7 +49,7 @@ function Briefing({ data, s, wk, wau, prevWau, ret, prevRet }: {
   prevRet: number | null
 }) {
   const seg = segFilter(s)
-  const ds = ready(useTable(data, 'daily_search')) ?? []
+  const ds = ready(useTable(data, 'agg_search_daily')) ?? []
   const prevWk = addDays(wk, -7)
   const sw = groupSum(
     ds.filter((r) => seg(r) && r.kst_date >= prevWk && r.kst_date <= addDays(wk, 6)),
@@ -96,7 +96,7 @@ function Weekly({ data, s }: TabProps) {
 
   const byWeek = useMemo(() => {
     const m = new Map<string, WA>()
-    for (const r of data.weekly_activity) {
+    for (const r of data.agg_traffic_weekly) {
       if (!seg(r)) continue
       const z = m.get(r.week_start) ?? { wau: 0, new_persons: 0, returning_persons: 0, two_plus_days: 0 }
       z.wau += r.wau
@@ -113,7 +113,7 @@ function Weekly({ data, s }: TabProps) {
 
   const cohorts = useMemo(() => {
     const m = new Map<string, { size: number; ret: number[] }>()
-    for (const r of data.weekly_cohort) {
+    for (const r of data.coh_traffic_weekly) {
       if (!seg(r) || r.cohort_week > wk) continue
       if (addDays(r.cohort_week, 7 * r.week_offset) > wk) continue
       const z = m.get(r.cohort_week) ?? { size: 0, ret: Array<number>(13).fill(0) }
@@ -246,7 +246,7 @@ function Weekly({ data, s }: TabProps) {
 function Monthly({ data, s }: TabProps) {
   const months = summaryMonths(data)
   const mo = months.includes(s.mo) ? s.mo : defaultMonth(data)
-  const byMonth = new Map(data.monthly_summary.map((r) => [r.month, r]))
+  const byMonth = new Map(data.agg_summary_monthly.map((r) => [r.month, r]))
   const cur = byMonth.get(mo)
   const prev = byMonth.get(addMonths(mo, -1))
   const n = Number(s.mr)
@@ -257,7 +257,7 @@ function Monthly({ data, s }: TabProps) {
 
   const cohort = useMemo(() => {
     const m = new Map<string, { size: number; ret: number[] }>()
-    for (const r of data.monthly_cohort) {
+    for (const r of data.coh_traffic_monthly) {
       if (r.cohort_month > mo || addMonths(r.cohort_month, r.month_offset) > mo) continue
       const z = m.get(r.cohort_month) ?? { size: 0, ret: Array<number>(7).fill(0) }
       if (r.month_offset === 0) z.size += r.cohort_size

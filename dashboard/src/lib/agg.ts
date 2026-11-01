@@ -18,7 +18,7 @@ export function clampDate(d: string, min: string, max: string): string {
 
 export function campaignSpans(data: Data): Map<string, { name: string; from: string; to: string }> {
   const m = new Map<string, { name: string; from: string; to: string }>()
-  for (const r of data.daily_ad) {
+  for (const r of data.agg_ads_campaign_daily) {
     const c = m.get(r.campaign_id)
     if (!c) m.set(r.campaign_id, { name: r.campaign_name, from: r.kst_date, to: r.kst_date })
     else {
@@ -150,7 +150,7 @@ export function bucketed<T extends { kst_date: string }, K extends keyof T>(
  * 전체와 같고, 'day' 는 그날 행의 값으로 센다.
  *
  * Args:
- *   pd: person_day.bin 을 읽은 것.
+ *   pd: agg_traffic_person_daily.bin 을 읽은 것.
  *   from: 기간 시작일.
  *   to: 기간 끝일.
  *   masks: 비트 마스크 목록(F 값의 OR).

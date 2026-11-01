@@ -151,10 +151,10 @@ function Steps({ bundle, index, s, set }: { bundle: Bundle; index: number } & Om
 function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Data }) {
   const id = meta.id
   const exp = id === 'ab-ranker-design' || id === 'ab-ranker-check' || id === 'ab-ranker-v2'
-  const sL = useTable(data, 'daily_search', id === 'issue-reindex-0901' || id === 'ab-ranker-check')
-  const qL = useTable(data, 'daily_query', id === 'issue-reindex-0901' || id === 'search-failures')
-  const eL = useTable(data, 'exp_ranker_request', exp)
-  const mL = useTable(data, 'ranker_eval', id === 'ranker-model')
+  const sL = useTable(data, 'agg_search_daily', id === 'issue-reindex-0901' || id === 'ab-ranker-check')
+  const qL = useTable(data, 'lst_search_query_daily', id === 'issue-reindex-0901' || id === 'search-failures')
+  const eL = useTable(data, 'exp_search_ranker_request', exp)
+  const mL = useTable(data, 'ml_ranker_pair_eval', id === 'ranker-model')
   const search = ready(sL)
   const queries = ready(qL)
   const rows = ready(eL)
@@ -164,7 +164,7 @@ function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Dat
   if (id === 'guide-v2') return <X1 data={data} />
   if (id === 'search-failures') return queries ? <D1 queries={queries} /> : wait(320, qL)
   if (id === 'ranker-model')
-    return pairs ? <M1 pairs={pairs} queries={data.ranker_query_eval ?? []} features={data.ranker_feature ?? []} /> : wait(320, mL)
+    return pairs ? <M1 pairs={pairs} queries={data.ml_ranker_query_eval ?? []} features={data.ml_ranker_feature ?? []} /> : wait(320, mL)
   if (id === 'ab-ranker-design') return rows ? <ExpDesign rows={rows} /> : wait(320, eL)
   if (id === 'ab-ranker-check') return rows && search ? <ExpCheck rows={rows} search={search} /> : wait(320, eL, sL)
   if (id === 'ab-ranker-v2') return rows ? <E1 rows={rows} /> : wait(320, eL)

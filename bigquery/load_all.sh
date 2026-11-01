@@ -16,7 +16,7 @@ BQ="$ROOT/scripts/bq.sh"
 SQL="$ROOT/bigquery/sql"
 SCHEMA="$ROOT/bigquery/schema"
 RAW="$ROOT/data/raw"
-MODEL="$ROOT/data/model"  # 순위 모델 작업(ranker/train.py) 산출. staging.ml_ranker_pairs 를 읽어 만들므로 그 표가 바뀌면 다시 학습한다
+MODEL="$ROOT/data/model"  # 순위 모델 작업(ranker/train.py) 산출. staging.int_ranker_train_pair 를 읽어 만들므로 그 표가 바뀌면 다시 학습한다
 MAX_BYTES="${NP_MAX_BYTES:-5000000000}"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 
@@ -216,40 +216,40 @@ echo "run_id=$RUN_ID"
 
 want 1 && load_raw
 if want 2; then
-  run_sql 2 staging.map_channel  "$SQL/01_map_channel.sql"  staging.map_channel
-  run_sql 2 staging.map_fee_rate "$SQL/01_map_fee_rate.sql" staging.map_fee_rate
+  run_sql 2 staging.map_traffic_channel  "$SQL/01_map_traffic_channel.sql"  staging.map_traffic_channel
+  run_sql 2 staging.map_revenue_fee_rate "$SQL/01_map_revenue_fee_rate.sql" staging.map_revenue_fee_rate
 fi
-want 3 && run_sql 3 staging.events_clean    "$SQL/02_events_clean.sql"    staging.events_clean
-want 4 && run_sql 4 staging.int_session     "$SQL/03_int_session.sql"     staging.int_session
+want 3 && run_sql 3 staging.fct_traffic_event    "$SQL/02_fct_traffic_event.sql"    staging.fct_traffic_event
+want 4 && run_sql 4 staging.int_traffic_session     "$SQL/03_int_traffic_session.sql"     staging.int_traffic_session
 if want 5; then
-  run_sql 5 staging.dim_subscription "$SQL/04_dim_subscription.sql" staging.dim_subscription
-  run_sql 5 staging.int_person_day   "$SQL/04_int_person_day.sql"   staging.int_person_day
+  run_sql 5 staging.dim_member_subscription "$SQL/04_dim_member_subscription.sql" staging.dim_member_subscription
+  run_sql 5 staging.int_traffic_person_day   "$SQL/04_int_traffic_person_day.sql"   staging.int_traffic_person_day
 fi
 if want 6; then
   # 계약 → 변경 → 계약 활성일 → 주문(수수료 등급) → 행사·공간 순서
   run_sql 6 staging.dim_member          "$SQL/05_dim_member.sql"          staging.dim_member
-  run_sql 6 staging.dim_contract        "$SQL/06_dim_contract.sql"        staging.dim_contract
-  run_sql 6 staging.dim_contract_change "$SQL/06_dim_contract_change.sql" staging.dim_contract_change
-  run_sql 6 staging.int_contract_day    "$SQL/06_int_contract_day.sql"    staging.int_contract_day
+  run_sql 6 staging.dim_venue_contract        "$SQL/06_dim_venue_contract.sql"        staging.dim_venue_contract
+  run_sql 6 staging.fct_venue_contract_change "$SQL/06_fct_venue_contract_change.sql" staging.fct_venue_contract_change
+  run_sql 6 staging.int_venue_contract_day    "$SQL/06_int_venue_contract_day.sql"    staging.int_venue_contract_day
   run_sql 6 staging.fct_order           "$SQL/06_fct_order.sql"           staging.fct_order
   run_sql 6 staging.dim_event           "$SQL/06_dim_event.sql"           staging.dim_event
   run_sql 6 staging.dim_venue           "$SQL/06_dim_venue.sql"           staging.dim_venue
-  run_sql 6 staging.ad_spend    "$SQL/06_ad_spend.sql"    staging.ad_spend
-  # 검색·평가 (시나리오 3.0): int_search 는 int_session·int_person_day 뒤
-  run_sql 6 staging.int_search  "$SQL/07_int_search.sql"  staging.int_search
-  run_sql 6 staging.int_label   "$SQL/07_int_label.sql"   staging.int_label
-  # 순위 모델 학습 쌍: int_label 뒤. 이 표가 바뀌면 ranker/train.py 를 다시 돌려 data/model 을 새로 만든다
-  run_sql 6 staging.ml_ranker_pairs "$SQL/08_ml_ranker_pairs.sql" staging.ml_ranker_pairs
+  run_sql 6 staging.fct_ads_spend    "$SQL/06_fct_ads_spend.sql"    staging.fct_ads_spend
+  # 검색·평가 (시나리오 3.0): int_search_request 는 int_traffic_session·int_traffic_person_day 뒤
+  run_sql 6 staging.int_search_request  "$SQL/07_int_search_request.sql"  staging.int_search_request
+  run_sql 6 staging.int_eval_label   "$SQL/07_int_eval_label.sql"   staging.int_eval_label
+  # 순위 모델 학습 쌍: int_eval_label 뒤. 이 표가 바뀌면 ranker/train.py 를 다시 돌려 data/model 을 새로 만든다
+  run_sql 6 staging.int_ranker_train_pair "$SQL/08_int_ranker_train_pair.sql" staging.int_ranker_train_pair
 fi
 if want 7; then
-  # weekly_cohort·daily_revenue·daily_subscription·daily_venue_registry 는 monthly_summary 보다 먼저
-  for m in daily_metrics hourly_metrics daily_channel daily_ad daily_event daily_venue \
-           funnel_daily weekly_cohort monthly_cohort weekly_activity \
-           daily_revenue daily_subscription daily_venue_registry venue_registry monthly_summary \
-           monthly_contract contract_cohort subscription_cohort \
-           weekly_audience_funnel weekly_path person_day \
-           daily_search daily_query exp_ranker_request weekly_eval_ops weekly_rater weekly_batch \
-           ranker_eval ranker_query_eval ranker_feature; do
+  # coh_traffic_weekly·agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily 는 agg_summary_monthly 보다 먼저
+  for m in agg_traffic_daily agg_traffic_hourly agg_traffic_channel_daily agg_ads_campaign_daily lst_event_daily lst_venue_daily \
+           agg_funnel_daily coh_traffic_weekly coh_traffic_monthly agg_traffic_weekly \
+           agg_revenue_daily agg_member_subscription_daily agg_venue_district_daily lst_venue_snapshot agg_summary_monthly \
+           agg_venue_contract_monthly coh_venue_contract_monthly coh_member_subscription_monthly \
+           agg_funnel_audience_weekly agg_funnel_path_weekly agg_traffic_person_daily \
+           agg_search_daily lst_search_query_daily exp_search_ranker_request agg_eval_ops_weekly lst_eval_rater_weekly lst_eval_batch_weekly \
+           ml_ranker_pair_eval ml_ranker_query_eval ml_ranker_feature; do
     run_sql 7 "marts.$m" "$SQL/marts/$m.sql" "marts.$m"
   done
 fi

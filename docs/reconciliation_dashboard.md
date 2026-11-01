@@ -13,7 +13,7 @@
 
 - 기준일 2026-09-20(`meta.to_date`), 생성 seed 20260923(10-23 재생성: 검색 엔진·클릭 모델 통합, 해지와 이용·판매 연결, 상권 배분 계약, 검색 실패 후 이탈, 관측 끝 구독 회차 보정), 브랜치 `feat/search-click-model`
 - 화면 값: `npm run build` 후 vite preview(포트 4173)를 띄우고 Playwright(Chromium, 1440×900)로 33개 주소의 본문 글자를 읽음. 지연 표 로딩이 끝난 뒤(`[data-pending]` 없음) 읽음
-- 재집계: [`bigquery/reports/dashboard_recon.sql`](../bigquery/reports/dashboard_recon.sql) 세 쿼리(SELECT 만, 개인 GCP `scripts/bq.sh query`). 마트가 아니라 `staging.int_person_day`·`int_session`·`fct_order`·`dim_subscription`·`dim_contract`·`dim_contract_change`·`int_contract_day`·`ad_spend`·`int_search`·`int_label`, `raw.db_venues`·`db_members` 에서 직접 셈
+- 재집계: [`bigquery/reports/dashboard_recon.sql`](../bigquery/reports/dashboard_recon.sql) 세 쿼리(SELECT 만, 개인 GCP `scripts/bq.sh query`). 마트가 아니라 `staging.int_traffic_person_day`·`int_traffic_session`·`fct_order`·`dim_member_subscription`·`dim_venue_contract`·`fct_venue_contract_change`·`int_venue_contract_day`·`fct_ads_spend`·`int_search_request`·`int_eval_label`, `raw.db_venues`·`db_members` 에서 직접 셈
 - 비교: 재집계 값을 화면 표기 규칙(쉼표·소수 자리·`%`·`만`·`억`)으로 줄인 문자열이 그 화면 글자에 있는지 보고, 작은 정수(0~99)와 소수 자리가 짧은 값은 타일 단위로 다시 확인함. 화면에 직접 나오지 않는 값(A/B 집단별 검색 수, 9/1~9/7 검색 수·20건 이상 검색어)은 같은 수를 보여 주는 다른 칸(일별 표 합, 검색 탭)과 맞춤
 - 기간: 28일 = 2026-08-24 ~ 09-20, 90일 = 06-23 ~ 09-20, 1년 = 2025-09-22 ~ 2026-09-20(데이터 시작일로 잘려 364일)
 
@@ -96,13 +96,13 @@ run `20261025T080511Z` 검사 46개 통과(차단 36 · 경보 10).
 | I9 | 7/13 전 v2 · 7/27 이후 v1 · A/B 기간 배정과 다른 버전 | 위반 0 | 0 |
 | R12 | GA search 이벤트 수집률 | 0.9845 (71,980 / 73,116) | 0.97 ~ 0.995 |
 | C22 | 순위 모델 채점: 해석된 검색어의 학습 쌍 = 채점 결과, 키 불일치 0 | 11,195 = 11,195 | 0 |
-| C23 | 순위 모델 평가 마트: 학습 쌍 = ranker_eval (행 + 정답 등급 합) | 11,195 = 11,195 | 0 |
+| C23 | 순위 모델 평가 마트: 학습 쌍 = ml_ranker_pair_eval (행 + 정답 등급 합) | 11,195 = 11,195 | 0 |
 | I10 | 순위 모델 산출: 버전 하나 · 피처 중요도 합 1 · 검색 로그 검색어 전부 해석 | 위반 0 | 0 |
 | I11 | 새 해석 의도 = 검색 로그 의도 분류, 해석 평가 마트 요청 = 기준선 요청 | 위반 0 | 0 |
 
 ## 5. 북극성 근거 숫자
 
-`docs/business_model.md` §0 · 지표 가이드(`metrics.json` `north_star`) · README 북극성 절이 같은 숫자를 쓴다. 출처는 `marts.daily_revenue`·`daily_metrics`(월별 합)와 생성기 검증 해지 연결 2개(`generator/validate.py`, 요약 `data/summary.md`)이고, 재생성 뒤 한 번 계산해 세 곳에 옮겼다.
+`docs/business_model.md` §0 · 지표 가이드(`metrics.json` `north_star`) · README 북극성 절이 같은 숫자를 쓴다. 출처는 `marts.agg_revenue_daily`·`agg_traffic_daily`(월별 합)와 생성기 검증 해지 연결 2개(`generator/validate.py`, 요약 `data/summary.md`)이고, 재생성 뒤 한 번 계산해 세 곳에 옮겼다.
 
 | 항목 | 값 | 계산 |
 |---|---|---|

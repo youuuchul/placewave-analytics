@@ -52,6 +52,9 @@ CHECK_GROUPS: list[tuple[str, list[str]]] = [
     ("무결성: 규칙을 어긴 행이 0인가", ["I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9", "I10", "I11", "C20"]),
     ("지표 범위: 지표가 상식 범위 안인가", ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R12"]),
 ]
+# 이름 규칙: 표 = {유형}_{도메인}_{주제}_{그레인}, BOOL 열 = is_/has_/did_ 접두. raw·ops 는 대상 아님(원천 이름 유지).
+TABLE_PREFIX = {"staging": ("map_", "fct_", "dim_", "int_"), "marts": ("agg_", "lst_", "coh_", "exp_", "ml_")}
+BOOL_PREFIX = ("is_", "has_", "did_")
 KEY_COUNT = {"두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
 
 
@@ -292,6 +295,21 @@ def validate(tables: dict[str, Table], checks: list[dict[str, str]], steps, erro
     for _, _, r in steps:
         if not (BQ_DIR / r).exists():
             errors.append(f"load_all.sh: 없는 파일 {r}")
+    naming(tables, errors)
+
+
+def naming(tables: dict[str, Table], errors: list[str]) -> None:
+    """staging·marts 표 이름 접두와 DDL 의 BOOL 열 접두를 검사한다."""
+    for t in tables.values():
+        allowed = TABLE_PREFIX.get(t.layer)
+        if allowed is None:
+            continue
+        if not t.short.startswith(allowed):
+            errors.append(f"{t.rel}: 표 이름 {t.name} 이 {t.layer} 접두 {allowed} 밖")
+        code = strip_comments(t.file.read_text())
+        for col in re.findall(r"^\s+(\w+)\s+BOOL\b", code, re.M):
+            if not col.startswith(BOOL_PREFIX):
+                errors.append(f"{t.rel}: {t.name} BOOL 열 {col} 이 접두 {BOOL_PREFIX} 밖")
 
 
 def live(tables: dict[str, Table], errors: list[str]) -> tuple[list[dict], list[dict]]:

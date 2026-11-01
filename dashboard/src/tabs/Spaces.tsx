@@ -32,7 +32,7 @@ interface ContractSum {
  * 비율은 달마다 나누지 않고 분자·분모를 각각 더한 뒤 나눈다(월 평균).
  */
 function contractMonths(data: Data, from: string, to: string): string[] {
-  const done = [...new Set((data.monthly_contract ?? []).map((r) => r.month))]
+  const done = [...new Set((data.agg_venue_contract_monthly ?? []).map((r) => r.month))]
     .filter((m) => monthEnd(m) <= data.meta.to_date)
     .sort()
   const hit = done.filter((m) => `${m}-01` <= to && monthEnd(m) >= from)
@@ -57,7 +57,7 @@ function contractSum(data: Data, months: string[]): ContractSum {
     burden: null,
     partnerGmv: 0,
   }
-  for (const r of data.monthly_contract ?? []) {
+  for (const r of data.agg_venue_contract_monthly ?? []) {
     if (r.plan !== 'all' || !set.has(r.month)) continue
     z.bom += r.contracts_bom
     z.churned += r.churned_contracts
@@ -69,11 +69,11 @@ function contractSum(data: Data, months: string[]): ContractSum {
     z.downgrades += r.downgrades
     if (!z.last || r.month > z.last.month) z.last = r
   }
-  if (months.length && data.daily_revenue) {
+  if (months.length && data.agg_revenue_daily) {
     const a = `${months[0]}-01`
     const b = monthEnd(months[months.length - 1])
     let cost = 0
-    for (const r of data.daily_revenue) {
+    for (const r of data.agg_revenue_daily) {
       if (r.kst_date < a || r.kst_date > b) continue
       if (r.kind === 'partner_plan') cost += r.net_amount
       else if (r.kind === 'ticket' && (r.fee_tier === 'basic' || r.fee_tier === 'pro')) {
@@ -140,7 +140,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
   const [cohortBy, setCohortBy] = useState<'count' | 'mrr'>('count')
   const contract = useMemo(() => {
     const months = contractMonths(data, range.from, range.to)
-    const all = [...new Set((data.monthly_contract ?? []).map((r) => r.month))]
+    const all = [...new Set((data.agg_venue_contract_monthly ?? []).map((r) => r.month))]
       .filter((m) => monthEnd(m) <= data.meta.to_date)
       .sort()
     const i = months.length ? all.indexOf(months[0]) : -1
@@ -150,7 +150,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
   const mix = useMemo(() => {
     const until = range.to.slice(0, 7)
     const by = new Map<string, { x: string; title: string; basic: number; pro: number }>()
-    for (const r of data.monthly_contract ?? []) {
+    for (const r of data.agg_venue_contract_monthly ?? []) {
       if (r.plan === 'all' || r.month > until) continue
       const z = by.get(r.month) ?? { x: ym(r.month), title: r.month, basic: 0, pro: 0 }
       z[r.plan] = mixBy === 'count' ? r.contracts_eom : r.mrr_eom
@@ -164,7 +164,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
   const heat = useMemo(
     () =>
       cohortHeat(
-        data.contract_cohort ?? [],
+        data.coh_venue_contract_monthly ?? [],
         range.to,
         (r, f) => (cohortBy === 'count' ? ratio(r.retained, f.cohort_size) : ratio(r.mrr_retained, f.mrr_retained)),
         (f) => num(f.cohort_size),
@@ -173,11 +173,11 @@ export default function Spaces({ data, s, set, range }: TabProps) {
   )
 
   const reg = useMemo(
-    () => (data.daily_venue_registry ?? []).filter((r) => s.sr === 'all' || r.region === s.sr),
+    () => (data.agg_venue_district_daily ?? []).filter((r) => s.sr === 'all' || r.region === s.sr),
     [data, s.sr],
   )
   const registered = useMemo(
-    () => (data.venue_registry ?? []).filter((v) => s.sr === 'all' || v.region === s.sr),
+    () => (data.lst_venue_snapshot ?? []).filter((v) => s.sr === 'all' || v.region === s.sr),
     [data, s.sr],
   )
   const venues = useMemo(() => registered.filter((v) => v.status !== 'closed'), [registered])
@@ -230,7 +230,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
     return [...m.values()]
   }, [registered])
 
-  if (!data.daily_venue_registry && !data.venue_registry)
+  if (!data.agg_venue_district_daily && !data.lst_venue_snapshot)
     return (
       <Card title="공간">
         <div className="text-sm text-muted">데이터 없음</div>
@@ -242,14 +242,14 @@ export default function Spaces({ data, s, set, range }: TabProps) {
   const f = flows(reg, range.from, range.to)
   const fp = flows(reg, range.prevFrom, range.prevTo)
   const share = cur ? ratio(cur.partners, cur.registered) : null
-  const asOf = data.venue_registry?.[0]?.as_of_date ?? data.meta.to_date
-  const genres = [...new Set((data.venue_registry ?? []).map((v) => v.genre))].sort((a, b) => a.localeCompare(b, 'ko'))
+  const asOf = data.lst_venue_snapshot?.[0]?.as_of_date ?? data.meta.to_date
+  const genres = [...new Set((data.lst_venue_snapshot ?? []).map((v) => v.genre))].sort((a, b) => a.localeCompare(b, 'ko'))
   const partners = venues.filter((v) => v.is_partner)
   const weekTitle = (d: string | number) => (trend.weekly ? `${md(String(d))}~${md(addDays(String(d), 6))}` : String(d))
 
   const c = contract.cur
   const cp = contract.prev
-  const showContract = s.sr === 'all' && !!data.monthly_contract?.length && c.months.length > 0
+  const showContract = s.sr === 'all' && !!data.agg_venue_contract_monthly?.length && c.months.length > 0
   const churnRate = ratio(c.churned, c.bom)
   const revChurn = ratio(c.churn + c.contraction, c.mrrBom)
   const contractTitle = `파트너 계약 · 월 기준 ${monthSpan(c.months)} · ${cp ? `직전 ${c.months.length}개월 대비` : '전기 없음'}`
@@ -510,7 +510,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
             </div>
           }
         >
-          {data.venue_registry ? (
+          {data.lst_venue_snapshot ? (
             <>
               <SeoulMap venues={mapVenues} />
               <div className="mt-2">
@@ -527,7 +527,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
           )}
         </Card>
         <Card title="상권별" metricId="P06" meta={`${md(asOf)} 기준`}>
-          {data.venue_registry ? (
+          {data.lst_venue_snapshot ? (
             <DataTable
               cols={regionCols}
               rows={regions}
@@ -543,7 +543,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
       </div>
 
       <Card title="파트너 공간" metricId="P09" meta={`${num(partners.length)}곳`}>
-        {data.venue_registry ? (
+        {data.lst_venue_snapshot ? (
           <DataTable cols={partnerCols} rows={partners} sortKey="ticket_amount_365d" rowKey={(r) => String(r.venue_id)} limit={50} minW="min-w-[880px]" />
         ) : (
           <div className="text-sm text-muted">데이터 없음</div>

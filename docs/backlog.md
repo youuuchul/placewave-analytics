@@ -6,7 +6,7 @@
 
 - **무엇을**: '탐색' 탭을 **'퍼널'** 탭으로 바꾼다. 본체 = 퍼널 분석, 보조 = 탐색 도달률·요일×시간대. '공간별' 보기는 '행사·결제' 탭으로 옮긴다.
 - **왜**: 지금 탐색 탭의 타일 3개(탐색 도달률·행사 상세 조회율·신청 화면 도달률)가 이미 퍼널 단계 도달률이라, 탭 이름이 내용을 가리키지 않았다. 퍼널 스냅샷 막대 하나로는 "어느 단계가 언제부터, 어느 집단에서 나빠졌는가"를 못 본다.
-- **어디에**: `dashboard/src/tabs/FunnelTab.tsx`(신설, 탐색 탭 대체). 마트 변경 없음 — `funnel_daily`(일 × 단계 × 세그먼트 3축)로 화면 계산.
+- **어디에**: `dashboard/src/tabs/FunnelTab.tsx`(신설, 탐색 탭 대체). 마트 변경 없음 — `agg_funnel_daily`(일 × 단계 × 세그먼트 3축)로 화면 계산.
 - **구성**: 스코어보드(전체 전환율·최대 이탈 단계·직전 기간 대비) → 단계 전환율 주별 추이 → 세그먼트별 퍼널 히트맵 표 → 드릴다운(오디언스별 §2, 경로 탐색 §3) → 요일×시간대 히트맵.
 - **완료 기준**: 필터 4축이 모든 카드·표·드릴다운에 실제로 적용된다. 탭 6개 유지. 캡처 라이트·다크.
 
@@ -24,16 +24,16 @@
 | `apply_no_pay` | 신청 후 미결제 | 그 주 이전 신청 있음, 결제 없음 |
 | `explorer_only` | 탐색만 | 그 주 상세 조회 있음, 신청 화면 없음 |
 
-- **마트**: `marts.weekly_audience_funnel` — 그레인 주 × 오디언스 × 단계 × 세그먼트 3축. 열 `week_start, audience_id, step, channel1, device_platform, member_seg, persons`. 단계는 `funnel_daily`와 같은 5개(누적 조건). 원천 `staging.int_person_day` + `int_session`.
+- **마트**: `marts.agg_funnel_audience_weekly` — 그레인 주 × 오디언스 × 단계 × 세그먼트 3축. 열 `week_start, audience_id, step, channel1, device_platform, member_seg, persons`. 단계는 `agg_funnel_daily`와 같은 5개(누적 조건). 원천 `staging.int_traffic_person_day` + `int_traffic_session`.
 - **화면**: 오디언스 선택 칩(다중) → 오디언스 × 단계 도달률 표 + 선택 오디언스의 주별 전환율 추이.
-- **완료 기준**: 같은 주의 `new`+`returning` persons 합 = `weekly_activity.wau`(대조 항목 C6 추가).
+- **완료 기준**: 같은 주의 `new`+`returning` persons 합 = `agg_traffic_weekly.wau`(대조 항목 C6 추가).
 
 ## 3. 경로 탐색 (드릴다운, 완료 09-23)
 
 - **무엇을**: 세션 안에서 화면이 어떻게 이어지는지(랜딩 → 2단계 → … → 5단계) 생키 다이어그램. GA4 탐색의 경로 탐색과 같은 읽기.
-- **마트**: `marts.weekly_path` — 그레인 주 × 세그먼트 3축 × 단계(1~5) × from 화면 × to 화면. 열 `week_start, channel1, device_platform, member_seg, step, from_screen, to_screen, sessions`. 화면은 `screen_name`(Placewave 화면 체계), 세션당 앞 5개 화면 전이만, 자동 로드 세션 제외. 상위 화면 12개 밖은 `(기타)`로 접어 노드 수를 고정한다. 원천 `staging.events_clean`.
+- **마트**: `marts.agg_funnel_path_weekly` — 그레인 주 × 세그먼트 3축 × 단계(1~5) × from 화면 × to 화면. 열 `week_start, channel1, device_platform, member_seg, step, from_screen, to_screen, sessions`. 화면은 `screen_name`(Placewave 화면 체계), 세션당 앞 5개 화면 전이만, 자동 로드 세션 제외. 상위 화면 12개 밖은 `(기타)`로 접어 노드 수를 고정한다. 원천 `staging.fct_traffic_event`.
 - **화면**: 시작 화면 선택(기본 전체 랜딩) → 단계별 노드·링크 생키(노드 최대 12 × 5단계), 링크 클릭 시 그 경로의 세션 수·비중. 이탈은 각 단계에 `(이탈)` 노드로 표시.
-- **완료 기준**: 1단계 세션 합 = 그 주 방문 세션 수(`weekly_activity` 세션 합, 대조 C7).
+- **완료 기준**: 1단계 세션 합 = 그 주 방문 세션 수(`agg_traffic_weekly` 세션 합, 대조 C7).
 
 ## 4. 소개 페이지 (포트폴리오 입구, 완료 09-23)
 
@@ -60,10 +60,10 @@
   "built_at": "…", "project": "…", "location": "…",
   "layers": ["raw", "staging", "marts", "ops"],
   "tables": [{
-    "layer": "marts", "name": "daily_metrics", "description": "일 지표 마트", "grain": "일 × 세그먼트", "keys": ["kst_date", "channel1", …],
+    "layer": "marts", "name": "agg_traffic_daily", "description": "일 지표 마트", "grain": "일 × 세그먼트", "keys": ["kst_date", "channel1", …],
     "partition": "kst_date", "cluster": ["channel1"], "rows": 3988, "size_mb": 0.4,
-    "sources": ["staging.int_person_day"], "consumers": ["개요 탭", "회원 탭"], "checks": ["C3"],
-    "sql": "bigquery/sql/marts/daily_metrics.sql",
+    "sources": ["staging.int_traffic_person_day"], "consumers": ["개요 탭", "회원 탭"], "checks": ["C3"],
+    "sql": "bigquery/sql/marts/agg_traffic_daily.sql",
     "columns": [{"name": "kst_date", "type": "DATE", "description": "…"}, …]
   }]
 }
@@ -76,7 +76,7 @@
 
 - **무엇을**: 개요 탭 스코어보드 아래에 핵심 KPI별 추이 카드를 **차례로** 쌓는다(방문자 → 활성 사용자 → 신규·가입 → 신청·결제 → 결제 금액). 지금은 방문자 추이 하나뿐이다.
 - **카드 구성(공통 컴포넌트 `TrendCard`)**: 좌측 추이(현재 실선 + 전기 점선, 그레인 자동/일/주/월) · 마우스오버 툴팁(전기 대비 %) · 우측 분해 타일(세그먼트 축 선택기, 세그먼트 필터 걸려 있으면 비활성) · 카드 머리(지표명·그레인·기간/전기 범위) · 기간 드릴다운(점·막대 클릭 시 하위 기간으로 이동, URL 상태 반영).
-- **어디에**: `dashboard/src/components/TrendCard.tsx`, `src/tabs/Overview.tsx`. 데이터는 `daily_metrics`(세그먼트 3축)·`hourly_metrics`로 화면 계산. 마트 변경 없음.
+- **어디에**: `dashboard/src/components/TrendCard.tsx`, `src/tabs/Overview.tsx`. 데이터는 `agg_traffic_daily`(세그먼트 3축)·`agg_traffic_hourly`로 화면 계산. 마트 변경 없음.
 - **왜**: 개요는 "지금 어떤지 + 언제부터 그런지"를 한 화면에서 답해야 한다. 타일만으로는 추이가 없고, 추이 하나로는 KPI 간 관계가 안 보인다.
 - **완료 기준**: 필터 4축·그레인·분해 축이 모든 카드에 실제로 적용. 1일 선택 시 시간별 차트로 전환. 전기가 없는 기간(1년)은 점선·전기 대비를 숨기고 라벨에 `전기 없음`. 캡처 라이트·다크·폰.
 
@@ -84,20 +84,20 @@
 
 - **무엇을**: 사람 단위 지표(방문자·활성 방문자·상세 조회·신청 화면·결제자 등)를 어떤 기간·필터에서도 **기간 고유 사람 수**로 센다. "일평균"·"명·일" 표기를 전부 없앤다. 건수 지표(세션·신청·결제·금액)는 합, 신규·가입은 합(사람당 1회라 고유와 같음).
 - **왜**: 일별 고유 수를 더하면 사람·일이 되고, 평균을 내면 옆 칸의 합과 어긋난다. 개요 탭에서 방문자 일평균 323 옆에 신규 356이 놓이는 식의 혼선이 생겼다.
-- **마트**: `marts.person_day` — 그레인 사람 × 일. 열 `person_key INT64`(익명 정수 키, `DENSE_RANK` 로 재부여 — 원본 id 없음) · `kst_date` · `channel1` · `device_platform` · `member_seg` · `flags INT64`(비트: 1 visited · 2 explored · 4 event_detail · 8 detail_any · 16 signed_up(그날) · 32 logged_in · 64 apply_view · 128 applied · 256 paid · 512 cancelled · 1024 searched · 2048 banner · 4096 shared · 8192 multi_session · 16384 first_visit). 원천 `staging.int_person_day`. 대조 C8: 일별 `visited` 고유 수 = `daily_metrics.persons` 합(세그먼트 포함).
-- **추출**: `data.json` 키 `person_day` — 열 배열 형식으로 압축 `{"cols": ["pk","d","c","p","m","f"], "rows": [[…], …]}` (d 는 기준일로부터 일수 정수, c/p/m 은 코드표 인덱스). 목표 3MB 이하.
-- **화면 규칙**: 사람 지표 타일·분해 타일·전기 대비는 `person_day` 로 기간 고유 계산. 일별 추이는 일별 고유(마트 값)로 그대로. 주·월 버킷 추이는 버킷 고유 사람. 툴팁·라벨 단위는 `명`, 건수는 `건`·`원`.
+- **마트**: `marts.agg_traffic_person_daily` — 그레인 사람 × 일. 열 `person_key INT64`(익명 정수 키, `DENSE_RANK` 로 재부여 — 원본 id 없음) · `kst_date` · `channel1` · `device_platform` · `member_seg` · `flags INT64`(비트: 1 visited · 2 explored · 4 event_detail · 8 detail_any · 16 signed_up(그날) · 32 logged_in · 64 apply_view · 128 applied · 256 paid · 512 cancelled · 1024 searched · 2048 banner · 4096 shared · 8192 multi_session · 16384 first_visit). 원천 `staging.int_traffic_person_day`. 대조 C8: 일별 `visited` 고유 수 = `agg_traffic_daily.persons` 합(세그먼트 포함).
+- **추출**: `data.json` 키 `agg_traffic_person_daily` — 열 배열 형식으로 압축 `{"cols": ["pk","d","c","p","m","f"], "rows": [[…], …]}` (d 는 기준일로부터 일수 정수, c/p/m 은 코드표 인덱스). 목표 3MB 이하.
+- **화면 규칙**: 사람 지표 타일·분해 타일·전기 대비는 `agg_traffic_person_daily` 로 기간 고유 계산. 일별 추이는 일별 고유(마트 값)로 그대로. 주·월 버킷 추이는 버킷 고유 사람. 툴팁·라벨 단위는 `명`, 건수는 `건`·`원`.
 - **완료 기준**: 개요 28일 방문자(고유) ≥ 신규 방문자, 어떤 필터에서도 타일 값 = BigQuery `COUNT(DISTINCT person_id)` 대조(검증 문서 `docs/reconciliation_dashboard.md` 에 5개 조합 기록). "일평균"·"명·일" grep 0건.
 
 ## 9. 이후 후보 (미결정)
 
 **해결됨**
 
-- ~~`.bin` 전송 압축~~ — `person_day.<해시>.pdz`(gzip -9)를 받아 `DecompressionStream('gzip')`으로 푼다(없는 브라우저는 `.bin`). 10-19 확인: 개요 탭 요청이 `.pdz` 와 메타만이고 `.bin` 요청 없음, 방문자 타일 정상
-- ~~로딩 실패 재시도~~ — 지연 표 실패 시 0.5초·1.5초 뒤 자동 재시도 2회, 그래도 실패하면 `불러오지 못함` + `다시 시도` 버튼. 10-19 확인: `daily_search` 를 두 번 끊으면 세 번째 요청으로 받고, 계속 끊으면 버튼이 뜨고 누르면 받는다
+- ~~`.bin` 전송 압축~~ — `agg_traffic_person_daily.<해시>.pdz`(gzip -9)를 받아 `DecompressionStream('gzip')`으로 푼다(없는 브라우저는 `.bin`). 10-19 확인: 개요 탭 요청이 `.pdz` 와 메타만이고 `.bin` 요청 없음, 방문자 타일 정상
+- ~~로딩 실패 재시도~~ — 지연 표 실패 시 0.5초·1.5초 뒤 자동 재시도 2회, 그래도 실패하면 `불러오지 못함` + `다시 시도` 버튼. 10-19 확인: `agg_search_daily` 를 두 번 끊으면 세 번째 요청으로 받고, 계속 끊으면 버튼이 뜨고 누르면 받는다
 - ~~부분 버킷 표시 (개요)~~ — 개요 추이 카드·매출 구성 카드는 짧은 버킷 툴팁에 일수를 적는다(10-19 확인: 개요 90일 마지막 버킷 `9/15~9/20 (6일)`). 다른 탭 주 버킷 차트는 아래 미결정
-- ~~파트너 계약 코호트~~ — 공간 탭 `계약 코호트 유지율`(계약 시작 월 × M1~, 계약·MRR 토글, `contract_cohort`). 10-19 화면 확인
-- ~~구독 코호트~~ — 회원 탭 구독 보기 `구독 코호트 유지율`(시작 월 × M1~, `subscription_cohort`). 10-19 화면 확인
+- ~~파트너 계약 코호트~~ — 공간 탭 `계약 코호트 유지율`(계약 시작 월 × M1~, 계약·MRR 토글, `coh_venue_contract_monthly`). 10-19 화면 확인
+- ~~구독 코호트~~ — 회원 탭 구독 보기 `구독 코호트 유지율`(시작 월 × M1~, `coh_member_subscription_monthly`). 10-19 화면 확인
 - ~~마지막 4주 광고 캠페인 없음~~ — 09-24 시나리오 2.0에서 9월 캠페인(`np_c07_autumn`, 09-01~09-20) 추가로 해소
 - ~~지표 가이드 페이지~~ — 09-23 구현 완료. `docs/metrics.md`는 `dashboard/public/metrics.json` 생성물(지표 83개 · 탭 7개), 타일 `?` 툴팁도 같은 원본
 - ~~`data.json` 분할 로딩~~ — 09-23 구현 완료. `index.json` + 표별 지연 파일(`dashboard/public/data/`)로 분할, 첫 화면은 `index.json`만 받는다
@@ -105,7 +105,7 @@
 **미결정**
 
 - **앱 다운로드 원천**: 합성 스토어 원천 `raw.store_installs`(일 × 플랫폼 × 캠페인 설치 수, 광고 클릭과 연동) 추가 여부. 넣으면 유입 → 설치 → 가입 흐름이 생김
-- **기준일 현황에 행사 수**: `dim_event` 일정(시작·종료)을 `daily_event` 또는 별도 소형 키로 내보내 진행 중/예정 행사 수 표시
+- **기준일 현황에 행사 수**: `dim_event` 일정(시작·종료)을 `lst_event_daily` 또는 별도 소형 키로 내보내 진행 중/예정 행사 수 표시
 - **지도 타일(실제 지도 배경) 옵션**: 공간 탭 서울 분포가 지금은 인라인 SVG 외곽선 근사 — 실제 지도 타일 배경 위에 상권별 점을 얹는 옵션을 둘지
 - **상권별 퍼널**: 상권(공간 상세 조회 기준)별 상세 → 신청 → 결제 도달률 비교
 - **부분 버킷 표시 (개요 밖)**: 검색·평가 운영 등 다른 탭의 주 버킷 차트(`TimeChart`)는 기간 첫·끝 주가 7일보다 짧아도 표시가 없다. 개요 추이 카드처럼 툴팁에 일수를 적을지
@@ -114,7 +114,7 @@
 - 파이프라인 예약 실행 예시(예약 쿼리 SQL 결합본 생성기)와 실패 알림 설계 문서
 - **내비 구조 (서브 탭)**: 10-19 보기 전환을 필터 줄에서 메인 탭 아래 서브 탭 줄로 옮겨 필터와의 혼선은 풀었다. 남은 문제 — 밑줄 탭 두 줄이 비슷해 위계가 약하고, 서브 탭이 있는 탭은 상단 고정 영역이 네 줄(탭·서브 탭·기간·세그먼트)이다. 후보 ① 왼쪽 사이드바 2단 내비(탭 → 보기, 상단은 필터만, 폰은 서랍) ② 탭 재편(다른 도메인인 보기 — 구독·매출 구성·랭킹 실험·캠페인 — 는 탭으로 올리거나 묶음을 다시 짜고, 같은 도메인의 다른 단위 — 행사별·공간별 — 만 보기로). 바꾸면 README 캡처를 다시 찍는다
 - **검색 입력 보조 (자동완성·연관 검색어·결과 0건 대응)**: 지금 데이터에 없다. 넣으려면 검색 서버 로그에 검색어 출처(직접 입력·자동완성·연관·최근)와 0건 대응(오타 교정·대체 추천) 열을 더하고, 검색 로그에서 평가 대상을 뽑으므로 3.0 부속 원천을 함께 다시 생성한다(2.0 불변). GA 행동이 고정이라 대응의 클릭 효과는 보일 수 없고 0건 비율·재검색 구성 변화로만 드러난다
-- **추출 정렬 고정**: `extract.py` 정렬 키가 표의 키 전체가 아니라 같은 데이터도 다시 뽑으면 행 순서가 바뀌어 파일 해시가 달라진다(10-18 `weekly_path`·주간 마트 4종에서 확인, 커밋에서는 이전 파일 유지). 정렬 키를 표의 전체 키로
+- **추출 정렬 고정**: `extract.py` 정렬 키가 표의 키 전체가 아니라 같은 데이터도 다시 뽑으면 행 순서가 바뀌어 파일 해시가 달라진다(10-18 `agg_funnel_path_weekly`·주간 마트 4종에서 확인, 커밋에서는 이전 파일 유지). 정렬 키를 표의 전체 키로
 
 ## 10. 검색 품질 · 관련성 평가 운영 (결정 2026-10-02, S0~S3 완료 10-03)
 
@@ -122,19 +122,19 @@
 
 - [x] **S0 정의** — 시나리오 문서, 검색·평가 지표를 `metrics.json` 원본에 등재(단위·분자·분모·마트 열)
 - [x] **S1 생성기** — `generator/search_eval.py`(기존 raw 읽기 전용): 검색 서버 로그 `search_log`(결과 수·상위 10·랭킹 v1/v2, GA `search` 와 기기·시각 근접 조인), 평가 원천 `eval_raters`·`eval_batches`·`eval_queries`·`eval_tasks`·`eval_labels`, 검증 규칙
-- [x] **S2 BigQuery** — 신규 원천만 적재(기존 raw·staging·marts 재생성 없음), `staging.int_search`·`int_label`, 마트 `daily_search`·`daily_query`·`weekly_eval_ops`·`weekly_rater`·`weekly_batch`, 검사(검색 수·라벨 수·gold 정확도·배치 완료·평가 대상 편입 경로), `load_all.sh`·카탈로그
+- [x] **S2 BigQuery** — 신규 원천만 적재(기존 raw·staging·marts 재생성 없음), `staging.int_search_request`·`int_eval_label`, 마트 `agg_search_daily`·`lst_search_query_daily`·`agg_eval_ops_weekly`·`lst_eval_rater_weekly`·`lst_eval_batch_weekly`, 검사(검색 수·라벨 수·gold 정확도·배치 완료·평가 대상 편입 경로), `load_all.sh`·카탈로그
 - [x] **S3 화면** — `검색` 탭(퍼널 다음), `평가 운영` 탭(주간·월간 앞, 세그먼트 줄을 요청 부서·평가자 그룹·지침 버전으로 대체), 주간 탭 주간 브리핑(규칙 기반), 지표 가이드, 대시보드 대조 기록, 헤드리스 캡처
 - [x] **S4 문서·배포** (10-19) — 화면 결함 정리(서브 탭 줄 분리, 랭킹 실험 첫 클릭 순위 95% 구간·분모 효과 표시, 개수·카파 증감을 차이 값으로, 공간명 검색어에 가상 상호 병기, 평가 편입일), README 「무엇을 보여주는가」·캡처, 소개 페이지(검색 질문·부속 원천·규모 수치를 카탈로그에서), `docs/dashboard.md` 검색·평가 운영 탭과 산식, 대조 §5 재실행, 브랜치 → Vercel 프리뷰 확인 → main
 - [x] **S5 재색인 회귀** (10-19) — 9/1~9/4 구분자(`·`) 상권 검색 0건 급증 → 9/5 핫픽스 → 9/7 주간·9/8 회귀 검증 배치. 3.0 원천만 재생성(9월 이전 불변 비교), 평가 편입일을 실패 출처 편입일 목록 기준(`failed_eval_dates`)으로
-- [x] **S6 점검 정정** (10-19, 브랜치 `fix/audit-1019`) — 평가 편입(Q10)을 검색팀 배치 출처 무관(`daily_query.eval_dates`, 프로모션 추천 슬롯 제외)으로 정정, 대조 §1(2.0)을 지금 화면으로 재실행·§6 진척률·마감 위험·§7 평가 편입 신설(34항목 247값 일치), 시나리오 2.0 이후 변경·3.0 긴급 배치 2건 정정, `business_model.md` 적용 전 추정과 실측 병기, 생성기 README 3.0 절, 파이프라인 비용 재측정
+- [x] **S6 점검 정정** (10-19, 브랜치 `fix/audit-1019`) — 평가 편입(Q10)을 검색팀 배치 출처 무관(`lst_search_query_daily.eval_dates`, 프로모션 추천 슬롯 제외)으로 정정, 대조 §1(2.0)을 지금 화면으로 재실행·§6 진척률·마감 위험·§7 평가 편입 신설(34항목 247값 일치), 시나리오 2.0 이후 변경·3.0 긴급 배치 2건 정정, `business_model.md` 적용 전 추정과 실측 병기, 생성기 README 3.0 절, 파이프라인 비용 재측정
 - [x] **S7 유형 이름표 교체** (10-19) — 공간·장르·이벤트 유형을 도심 공간(카페·바·라운지·라이브홀·루프탑·팝업) 정의에 맞춰 1:1 교체(클럽 → 팝업 스페이스, 클럽 나이트 → 팝업 이벤트 등), 원천 전체 재생성·재적재, 숫자 불변을 원천·BigQuery·추출·화면 네 단계로 확인(대조 §8). 시드 `name_map.csv` 분류 코드를 중립 코드로
 - [x] **S8 보고서 분리** (10-20, 브랜치 `feat/reports`) — 대시보드(모니터링)와 보고서(실험·개선·이슈)를 페이지로 나눔. `?page=reports`(목록)·`&r=<id>`(상세): E1 랭킹 A/B · X1 평가 지침 개정 · I1 9/1 재색인 회귀, 같은 틀(결론 → 배경 → 바꾼 것 → 설계 → 결과 → 해석 → 한계 → 예상 질문 → 데이터셋 → 대시보드 링크). 공용 계산 `lib/experiments.ts`, 옛 랭킹 실험 주소 리다이렉트, 대조군·실험군 표기, 소개 첫 화면 세 묶음 카드, 재현 SQL `bigquery/reports/`, 대조 §9(784값 일치)·`npm run check:reports`
 - [x] **S9 참고 서비스·헤더 순서·문구 정리** (10-22): 개요 첫 화면과 README에 참고한 서비스(수수료·파트너 플랜·멤버십 구조를 비교한 공개 서비스, 분류 · 국내 · 해외) 추가. 헤더를 대시보드 · 프로젝트 개요 · 데이터 카탈로그 · 지표 가이드 · 보고서 순으로 바꾸고 `데이터` 페이지 이름을 `데이터 카탈로그`로, 세 페이지 제목 크기 통일. 화면·지표 가이드·README 서술의 줄표(—)를 문장으로 고침(빈 값 표시 `—`는 유지). README 캡처 8장 재촬영
 - [x] **S10 보고서 묶음** (10-22): 보고서 세 건을 묶음 `검색 품질 개선` 하나의 단계로 정리: 1 실패 검색어 발견(신설, D1) → 2 평가 지침 개정(X1) → 3 랭킹 A/B 테스트(E1) → 4 9/1 재색인 회귀(I1). 단계 타임라인·이전/다음 이동, 기존 주소는 그 단계로 열림, E1·X1·I1 본문은 묶기 전과 줄 단위로 같음. 재현 SQL `bigquery/reports/search_failures.sql`, 대조 §9 #34~#36, `check:reports` 134값
 - [x] **S11 A/B 검정 보강·대시보드 보고서 링크 제거** (10-22): E1 비교 표에 p값 열, 설계 칸에 배정 점검(기기 1,217 · 1,160, SRM p 0.242)과 다중 비교(본페로니 0.0125) 문장, 해석·한계에 클릭·재검색 행동 고정으로 결과 클릭률 하락·가드레일 차이 없음이 생긴다는 점 명시. 검색 탭·평가 운영 탭의 보고서 링크 제거, 검색 추이 주 단위 표식 하나로 합침. `check:reports` 142값
 
-- [x] **S12 검색 클릭 모델·A/B 3분할·북극성** (10-22, 브랜치 `feat/search-click-model`): 검색을 세션 생성에 통합(`generator/search_engine.py` 입력 변형·랭킹 버전별 해석·캐스케이드 클릭, 요청 ID 서버 로그·클릭 로그, 검색 실패 후 이탈)해 검색 품질이 신청·결제까지 이어지게 함. 구독·계약 해지를 이용·판매와 연결, 신규 계약 상권 배분. BigQuery `search_click_log`·`int_search` 재작성·`exp_ranker_request`, 검사 C21·I8·I9·R13·R14(46개). 평가 운영 탭을 보고서 단계 `라벨링 운영`으로 옮기고 A/B 를 설계서 · 진행 점검 · 결과 보고로 분리(묶음 7단계, 단계별·시간순 보기), 예상 질문 칸 삭제, 가드레일을 기준선 검정력으로 재설계(비율은 유의한 하락 없음, 응답 p95 +50ms 예산), 서술 숫자를 화면 계산값으로. 북극성(티켓 결제 건수) 근거를 business_model §0·지표 가이드·README 에, 개요 스코어보드를 결제 맨 앞으로. 합성 데이터 표기는 개요·README 에만. `check:reports` 197값
-- [x] **S13 순위 모델·오프라인 평가 보고서** (10-23): 새 랭킹을 이루는 검색어 해석(정규화 → 동의어 사전 → 공간명 앞부분 일치, `ranker/query.py` · `synonyms.json`)과 LightGBM LambdaRank 순위 모델(`ranker/train.py`, 피처 14개, 반복 200회 고정)을 레포에 구현. 7/6 전 최종 라벨로 만든 `staging.ml_ranker_pairs`(검색어 × 후보 11,195쌍) → 검색어 단위 5묶음 교차 검증 → 산출 CSV 3개를 `raw.ml_query_parse` · `ml_ranker_scores` · `ml_ranker_features` 로 적재 → `marts.ranker_eval` · `ranker_query_eval` · `ranker_feature`. 검사 C22 · C23 · I10 · I11(50개). 보고서 묶음에 4단계 `순위 모델 설계·오프라인 평가`(M1) 추가(8단계): 기준선 2주 기존 0건의 87.0% 를 해석이 정식 이름에 연결(0건 26.4% → 3.4%), NDCG@10 기존 정렬 0.570 → 순위 모델 0.873. 주요 보고서 4건(발견 · 순위 모델 · 결과 보고 · 재색인 회귀) 이름 강조. I1 한계의 시나리오 문장을 실제 보고서 문장으로 교체. `check:reports` 223값
+- [x] **S12 검색 클릭 모델·A/B 3분할·북극성** (10-22, 브랜치 `feat/search-click-model`): 검색을 세션 생성에 통합(`generator/search_engine.py` 입력 변형·랭킹 버전별 해석·캐스케이드 클릭, 요청 ID 서버 로그·클릭 로그, 검색 실패 후 이탈)해 검색 품질이 신청·결제까지 이어지게 함. 구독·계약 해지를 이용·판매와 연결, 신규 계약 상권 배분. BigQuery `search_click_log`·`int_search_request` 재작성·`exp_search_ranker_request`, 검사 C21·I8·I9·R13·R14(46개). 평가 운영 탭을 보고서 단계 `라벨링 운영`으로 옮기고 A/B 를 설계서 · 진행 점검 · 결과 보고로 분리(묶음 7단계, 단계별·시간순 보기), 예상 질문 칸 삭제, 가드레일을 기준선 검정력으로 재설계(비율은 유의한 하락 없음, 응답 p95 +50ms 예산), 서술 숫자를 화면 계산값으로. 북극성(티켓 결제 건수) 근거를 business_model §0·지표 가이드·README 에, 개요 스코어보드를 결제 맨 앞으로. 합성 데이터 표기는 개요·README 에만. `check:reports` 197값
+- [x] **S13 순위 모델·오프라인 평가 보고서** (10-23): 새 랭킹을 이루는 검색어 해석(정규화 → 동의어 사전 → 공간명 앞부분 일치, `ranker/query.py` · `synonyms.json`)과 LightGBM LambdaRank 순위 모델(`ranker/train.py`, 피처 14개, 반복 200회 고정)을 레포에 구현. 7/6 전 최종 라벨로 만든 `staging.int_ranker_train_pair`(검색어 × 후보 11,195쌍) → 검색어 단위 5묶음 교차 검증 → 산출 CSV 3개를 `raw.ml_query_parse` · `ml_ranker_scores` · `ml_ranker_features` 로 적재 → `marts.ml_ranker_pair_eval` · `ml_ranker_query_eval` · `ml_ranker_feature`. 검사 C22 · C23 · I10 · I11(50개). 보고서 묶음에 4단계 `순위 모델 설계·오프라인 평가`(M1) 추가(8단계): 기준선 2주 기존 0건의 87.0% 를 해석이 정식 이름에 연결(0건 26.4% → 3.4%), NDCG@10 기존 정렬 0.570 → 순위 모델 0.873. 주요 보고서 4건(발견 · 순위 모델 · 결과 보고 · 재색인 회귀) 이름 강조. I1 한계의 시나리오 문장을 실제 보고서 문장으로 교체. `check:reports` 223값
 - [x] **S14 검사 정돈·추출 게이트** (10-25): 검사를 판정 단계로 나눔. 대조·무결성 36개는 차단(실패하면 `load_all.sh` exit 1), 범위 10개는 경보(기록만). 사업 목표 R10 · R11 은 지표 가이드 북극성 가드레일(M11 · P16)로, 생성 가정 R13 · R14 는 `generator/validate.py` 로 옮기고 검사에서 뺌(50 → 46). `extract.py` 가 마지막 검사 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았거나 기록이 없으면 추출을 거부. README 검사 표를 목적별 4묶음(원천 정합 · 층 보존 · 무결성 · 지표 범위)으로 정렬(ID 유지). run `20261025T080511Z` 46/46
 
 기본값(10-22 이후): 검색은 세션 생성 안에서 요청 단위로 만들고 랭킹 버전·회귀는 세션 시작일로 정한다. 실험 구간 표식은 보고서 안에만 둔다. 평가 4점 척도.

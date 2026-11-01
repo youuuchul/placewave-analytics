@@ -3,12 +3,12 @@
 -- 키: (run_id, check_id)
 -- 파티션·클러스터: DATE(checked_at) / 없음
 -- 원천: raw.db_payments·db_applications·db_subscriptions·db_venues,
---       staging.events_clean·int_session·int_person_day·fct_order·ad_spend·dim_contract,
---       marts.daily_metrics·weekly_cohort·daily_channel·weekly_activity·weekly_audience_funnel·weekly_path·person_day,
---       marts.daily_revenue·daily_subscription·daily_venue_registry·daily_event·venue_registry·monthly_contract,
---       raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search·int_label,
---       marts.daily_search·exp_ranker_request·weekly_eval_ops·weekly_batch,
---       staging.ml_ranker_pairs, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ranker_eval·ranker_query_eval·ranker_feature
+--       staging.fct_traffic_event·int_traffic_session·int_traffic_person_day·fct_order·fct_ads_spend·dim_venue_contract,
+--       marts.agg_traffic_daily·coh_traffic_weekly·agg_traffic_channel_daily·agg_traffic_weekly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily,
+--       marts.agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily·lst_event_daily·lst_venue_snapshot·agg_venue_contract_monthly,
+--       raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search_request·int_eval_label,
+--       marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly,
+--       staging.int_ranker_train_pair, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ml_ranker_pair_eval·ml_ranker_query_eval·ml_ranker_feature
 -- 소비: load_all.sh 8단계(차단 검사가 하나라도 실패하면 exit 1), dashboard/scripts/extract.py(마지막 실행에
 --       차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출 거부)
 --
@@ -29,7 +29,7 @@ log_ev AS (
     COUNTIF(event_name = 'purchase') AS purchases,
     SUM(IF(event_name = 'purchase', amount, 0)) AS purchase_amount,
     COUNTIF(event_name = 'apply_event') AS applications
-  FROM staging.events_clean
+  FROM staging.fct_traffic_event
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     AND event_name IN ('purchase', 'apply_event')
 ),
@@ -47,13 +47,13 @@ c3 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(p.v, -1)) AS bad_days
   FROM (
     SELECT kst_date, SUM(persons) AS v
-    FROM marts.daily_metrics
+    FROM marts.agg_traffic_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     GROUP BY 1
   ) AS m
   FULL OUTER JOIN (
     SELECT kst_date, COUNTIF(is_visit) AS v
-    FROM staging.int_person_day
+    FROM staging.int_traffic_person_day
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     GROUP BY 1
   ) AS p USING (kst_date)
@@ -66,13 +66,13 @@ c4 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(p.v, -1)) AS bad_weeks
   FROM (
     SELECT cohort_week, SUM(cohort_size) AS v
-    FROM marts.weekly_cohort
+    FROM marts.coh_traffic_weekly
     WHERE week_offset = 0
     GROUP BY 1
   ) AS m
   FULL OUTER JOIN (
     SELECT DATE_TRUNC(kst_date, WEEK(MONDAY)) AS cohort_week, COUNT(DISTINCT person_id) AS v
-    FROM staging.int_person_day
+    FROM staging.int_traffic_person_day
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
       AND is_visit AND is_first_visit_day
     GROUP BY 1
@@ -86,18 +86,18 @@ c5 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(p.v, -1)) AS bad_days
   FROM (
     SELECT kst_date, SUM(sessions + auto_load_sessions) AS v
-    FROM marts.daily_channel
+    FROM marts.agg_traffic_channel_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     GROUP BY 1
   ) AS m
   FULL OUTER JOIN (
     SELECT session_date AS kst_date, COUNT(*) AS v
-    FROM staging.int_session
+    FROM staging.int_traffic_session
     WHERE session_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     GROUP BY 1
   ) AS p USING (kst_date)
 ),
--- C6 오디언스 퍼널: new + returning 랜딩 사람 합 vs weekly_activity wau, 주 × 세그먼트별
+-- C6 오디언스 퍼널: new + returning 랜딩 사람 합 vs agg_traffic_weekly wau, 주 × 세그먼트별
 c6 AS (
   SELECT
     SUM(COALESCE(m.v, 0)) AS mart_v,
@@ -105,18 +105,18 @@ c6 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(w.v, -1)) AS bad_keys
   FROM (
     SELECT week_start, channel1, device_platform, member_seg, SUM(persons) AS v
-    FROM marts.weekly_audience_funnel
+    FROM marts.agg_funnel_audience_weekly
     WHERE step = 'landing' AND audience_id IN ('new', 'returning')
     GROUP BY 1, 2, 3, 4
   ) AS m
   FULL OUTER JOIN (
     SELECT week_start, channel1, device_platform, member_seg, SUM(wau) AS v
-    FROM marts.weekly_activity
+    FROM marts.agg_traffic_weekly
     WHERE wau > 0
     GROUP BY 1, 2, 3, 4
   ) AS w USING (week_start, channel1, device_platform, member_seg)
 ),
--- C7 경로: step 1 세션 합 vs weekly_activity 방문 세션 합, 주 × 세그먼트별
+-- C7 경로: step 1 세션 합 vs agg_traffic_weekly 방문 세션 합, 주 × 세그먼트별
 c7 AS (
   SELECT
     SUM(COALESCE(m.v, 0)) AS mart_v,
@@ -124,13 +124,13 @@ c7 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(w.v, -1)) AS bad_keys
   FROM (
     SELECT week_start, channel1, device_platform, member_seg, SUM(sessions) AS v
-    FROM marts.weekly_path
+    FROM marts.agg_funnel_path_weekly
     WHERE step = 1
     GROUP BY 1, 2, 3, 4
   ) AS m
   FULL OUTER JOIN (
     SELECT week_start, channel1, device_platform, member_seg, SUM(valid_sessions) AS v
-    FROM marts.weekly_activity
+    FROM marts.agg_traffic_weekly
     WHERE valid_sessions > 0
     GROUP BY 1, 2, 3, 4
   ) AS w USING (week_start, channel1, device_platform, member_seg)
@@ -143,14 +143,14 @@ c8 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(d.v, -1)) AS bad_keys
   FROM (
     SELECT kst_date, channel1, device_platform, member_seg, COUNT(DISTINCT person_key) AS v
-    FROM marts.person_day
+    FROM marts.agg_traffic_person_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
       AND flags & 1 = 1
     GROUP BY 1, 2, 3, 4
   ) AS m
   FULL OUTER JOIN (
     SELECT kst_date, channel1, device_platform, member_seg, SUM(persons) AS v
-    FROM marts.daily_metrics
+    FROM marts.agg_traffic_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
       AND persons > 0
     GROUP BY 1, 2, 3, 4
@@ -170,7 +170,7 @@ c9 AS (
       SUM(paid_amount + refund_amount) AS amt,
       SUM(pay_count) AS n,
       COUNTIF(gmv_amount - discount_amount != paid_amount) AS bad_rows
-    FROM marts.daily_revenue
+    FROM marts.agg_revenue_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
       AND kind = 'ticket'
     GROUP BY 1
@@ -190,7 +190,7 @@ c10 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(r.v, -1)) AS bad_days
   FROM (
     SELECT kst_date, active_subscribers AS v
-    FROM marts.daily_subscription
+    FROM marts.agg_member_subscription_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
       AND active_subscribers > 0
   ) AS m
@@ -211,7 +211,7 @@ c11 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(r.v, -1)) AS bad_days
   FROM (
     SELECT kst_date, SUM(registered_total) AS v
-    FROM marts.daily_venue_registry
+    FROM marts.agg_venue_district_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     GROUP BY 1
   ) AS m
@@ -239,7 +239,7 @@ c14 AS (
     COUNTIF(COALESCE(m.v, -1) != COALESCE(o.v, -1)) AS bad_keys
   FROM (
     SELECT kst_date, fee_tier, SUM(net_amount) AS v
-    FROM marts.daily_revenue
+    FROM marts.agg_revenue_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
       AND kind = 'ticket'
     GROUP BY 1, 2
@@ -252,12 +252,12 @@ c14 AS (
     GROUP BY 1, 2
   ) AS o USING (kst_date, fee_tier)
 ),
--- C15 계약 월 흐름: monthly_contract all 행 월말 계약 수 vs 계약 차원 활성 재집계, 월말 MRR vs daily_venue_registry 월말,
+-- C15 계약 월 흐름: agg_venue_contract_monthly all 행 월말 계약 수 vs 계약 차원 활성 재집계, 월말 MRR vs agg_venue_district_daily 월말,
 --     계약 수 다리(all)·MRR 다리(전 행) 위반 수를 더한다
 c15_mc AS (
   SELECT month, plan, contracts_bom, new_contracts, churned_contracts, contracts_eom,
          mrr_bom, mrr_new, mrr_expansion, mrr_contraction, mrr_churn, mrr_eom
-  FROM marts.monthly_contract
+  FROM marts.agg_venue_contract_monthly
   WHERE month BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 c15_eom AS (
@@ -265,7 +265,7 @@ c15_eom AS (
     mc.month,
     LEAST(LAST_DAY(mc.month, MONTH), s.hi) AS eom_day
   FROM c15_mc AS mc
-  CROSS JOIN (SELECT MAX(snapshot_date) AS hi FROM staging.dim_contract) AS s
+  CROSS JOIN (SELECT MAX(snapshot_date) AS hi FROM staging.dim_venue_contract) AS s
 ),
 c15_ref AS (
   SELECT
@@ -273,7 +273,7 @@ c15_ref AS (
     e.eom_day,
     COUNTIF(dc.start_date <= e.eom_day AND (dc.end_date IS NULL OR dc.end_date > e.eom_day)) AS contracts_eom
   FROM c15_eom AS e
-  CROSS JOIN staging.dim_contract AS dc
+  CROSS JOIN staging.dim_venue_contract AS dc
   GROUP BY 1, 2
 ),
 c15 AS (
@@ -294,7 +294,7 @@ c15 AS (
   ) AS br
   LEFT JOIN (
     SELECT kst_date, SUM(mrr_basic + mrr_pro) AS mrr
-    FROM marts.daily_venue_registry
+    FROM marts.agg_venue_district_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
     GROUP BY 1
   ) AS v ON v.kst_date = r.eom_day
@@ -306,19 +306,19 @@ cohort_ret AS (
     SUM(IF(week_offset = 1, cohort_size, 0)) AS w1_den,
     SUM(IF(week_offset = 4, retained, 0)) AS w4_num,
     SUM(IF(week_offset = 4, cohort_size, 0)) AS w4_den
-  FROM marts.weekly_cohort
+  FROM marts.coh_traffic_weekly
   WHERE week_offset IN (1, 4) AND is_complete_week
 ),
 person_conv AS (
   SELECT
     COUNT(DISTINCT IF(did_sign_up, person_id, NULL)) AS signup_persons,
     COUNT(DISTINCT IF(is_visit, person_id, NULL)) AS visit_persons
-  FROM staging.int_person_day
+  FROM staging.int_traffic_person_day
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 day_conv AS (
   SELECT SUM(appliers) AS appliers, SUM(detail_viewers) AS detail_viewers
-  FROM marts.daily_metrics
+  FROM marts.agg_traffic_daily
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 orders AS (
@@ -333,7 +333,7 @@ orders AS (
 ),
 spend_days AS (
   SELECT DISTINCT kst_date
-  FROM staging.ad_spend
+  FROM staging.fct_ads_spend
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' AND spend > 0
 ),
 sess AS (
@@ -343,19 +343,19 @@ sess AS (
     COUNTIF(NOT is_auto_load AND session_date IN (SELECT kst_date FROM spend_days)) AS valid_in_spend,
     COUNTIF(NOT is_auto_load AND session_date IN (SELECT kst_date FROM spend_days) AND session_channel1 = 'paid') AS paid_in_spend,
     COUNTIF(session_channel1 = 'unmapped') AS unmapped
-  FROM staging.int_session
+  FROM staging.int_traffic_session
   WHERE session_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 integrity AS (
   SELECT
     (SELECT COUNT(*) FROM (
        SELECT client_id
-       FROM staging.events_clean
+       FROM staging.fct_traffic_event
        WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' AND member_id IS NOT NULL
        GROUP BY client_id
        HAVING COUNT(DISTINCT member_id) > 1)) AS multi_member_devices,
     (SELECT COUNTIF(kst_date != DATE(event_at, 'Asia/Seoul'))
-       FROM staging.events_clean
+       FROM staging.fct_traffic_event
        WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS kst_date_mismatch,
     (SELECT COUNTIF(price_tier IS NULL)
        FROM staging.fct_order
@@ -365,24 +365,24 @@ integrity AS (
 --     자정을 넘긴 세션만큼 어긋날 수 있지만 전 기간 합은 같아야 한다 (대시보드 개요·흐름 vs 행사별 보기)
 c12 AS (
   SELECT
-    (SELECT SUM(applies) FROM marts.daily_metrics WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS dm_applies,
-    (SELECT SUM(applies) FROM marts.daily_event WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS de_applies,
-    (SELECT SUM(pay_amount) FROM marts.daily_metrics WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS dm_amount,
-    (SELECT SUM(pay_amount) FROM marts.daily_event WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS de_amount
+    (SELECT SUM(applies) FROM marts.agg_traffic_daily WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS dm_applies,
+    (SELECT SUM(applies) FROM marts.lst_event_daily WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS de_applies,
+    (SELECT SUM(pay_amount) FROM marts.agg_traffic_daily WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS dm_amount,
+    (SELECT SUM(pay_amount) FROM marts.lst_event_daily WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS de_amount
 ),
 -- C13 기준일 파트너 공간: 상권 마트 마지막 날 합 vs 공간 스냅샷 is_partner (대시보드 공간 탭 타일 vs 지도·표)
 c13 AS (
   SELECT
-    (SELECT SUM(partner_total) FROM marts.daily_venue_registry
-      WHERE kst_date = (SELECT MAX(kst_date) FROM marts.daily_venue_registry
+    (SELECT SUM(partner_total) FROM marts.agg_venue_district_daily
+      WHERE kst_date = (SELECT MAX(kst_date) FROM marts.agg_venue_district_daily
                         WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31')) AS mart_v,
-    (SELECT COUNTIF(is_partner) FROM marts.venue_registry) AS snap_v
+    (SELECT COUNTIF(is_partner) FROM marts.lst_venue_snapshot) AS snap_v
 ),
 -- R9 세션 시작일과 다른 날에 일어난 신청 비중 (C12 기간 차이의 크기)
 cross_day AS (
   SELECT COUNTIF(e.kst_date != s.session_date) AS cross_n, COUNT(*) AS all_n
-  FROM staging.events_clean AS e
-  JOIN staging.int_session AS s USING (client_id, session_id)
+  FROM staging.fct_traffic_event AS e
+  JOIN staging.int_traffic_session AS s USING (client_id, session_id)
   WHERE e.kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' AND e.event_name = 'apply_event'
 ),
 -- C16 검색 요청: 서버 로그 행 = 중간 표 행 = 일 마트 합. 날짜별 마트 vs 중간 표 불일치 일수 포함
@@ -393,11 +393,11 @@ c16 AS (
     SUM(COALESCE(i.v, 0)) AS stg_v,
     COUNTIF(COALESCE(m.v, -1) != COALESCE(i.v, -1)) AS bad_days
   FROM (
-    SELECT kst_date, SUM(searches) AS v FROM marts.daily_search
+    SELECT kst_date, SUM(searches) AS v FROM marts.agg_search_daily
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' GROUP BY 1
   ) AS m
   FULL OUTER JOIN (
-    SELECT kst_date, COUNT(*) AS v FROM staging.int_search
+    SELECT kst_date, COUNT(*) AS v FROM staging.int_search_request
     WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' GROUP BY 1
   ) AS i USING (kst_date)
 ),
@@ -405,13 +405,13 @@ c16 AS (
 srch AS (
   SELECT
     COUNT(*) AS n,
-    COUNTIF(ga_logged) AS ga_logged,
+    COUNTIF(is_ga_logged) AS ga_logged,
     COUNTIF(is_clicked) AS clicked,
     COUNTIF(is_clicked AND (is_zero_result OR first_click_position NOT BETWEEN 1 AND 10)) AS bad_click,
     COUNTIF(channel1 IS NULL OR device_platform IS NULL OR member_seg IS NULL) AS no_seg,
     COUNTIF(is_session_first) AS first_rows,
     COUNT(DISTINCT FORMAT('%s|%d', client_id, session_id)) AS search_sessions
-  FROM staging.int_search
+  FROM staging.int_search_request
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 -- C21 클릭: 서버 클릭 로그의 클릭 요청 수 = 중간 표 클릭 수, 서버 요청 로그에 없는 클릭 요청 0
@@ -426,38 +426,38 @@ clk AS (
 --    (그러면 성공률 = (1 − 0건 비율) × 결과 클릭률 이 어느 축으로 더해도 정확히 성립)
 ident AS (
   SELECT COUNTIF(result_searches != searches - zero_result_searches OR clicked_searches > result_searches) AS bad
-  FROM marts.daily_search
+  FROM marts.agg_search_daily
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 -- I9 랭킹 배정·기간 경계 (세션 시작일 기준): 7/13 전 v2, 7/27 부터 v1, A/B 기간 배정과 다른 버전 = 0
 assign AS (
   SELECT
     (SELECT COUNTIF((kst_date < DATE '2026-07-13' AND ranker_version = 'v2') OR (kst_date >= DATE '2026-07-27' AND ranker_version = 'v1'))
-       FROM staging.int_search WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31')
+       FROM staging.int_search_request WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31')
     + (SELECT COUNTIF(ranker_version != IF(arm = 'treatment', 'v2', 'v1'))
-       FROM marts.exp_ranker_request WHERE kst_date BETWEEN DATE '2026-07-13' AND DATE '2026-07-26') AS bad
+       FROM marts.exp_search_ranker_request WHERE kst_date BETWEEN DATE '2026-07-13' AND DATE '2026-07-26') AS bad
 ),
 -- C18·C19 라벨 수·정답셋 성분: 주간 마트 합 vs 원천 재집계
 lab AS (
   SELECT
     (SELECT COUNT(*) FROM raw.eval_labels) AS raw_labels,
-    (SELECT SUM(labels) FROM marts.weekly_eval_ops) AS mart_labels,
+    (SELECT SUM(labels) FROM marts.agg_eval_ops_weekly) AS mart_labels,
     (SELECT COUNTIF(t.is_gold AND NOT l.is_rework) FROM raw.eval_labels AS l JOIN raw.eval_tasks AS t USING (task_id)) AS raw_gold,
     (SELECT COUNTIF(t.is_gold AND NOT l.is_rework AND l.grade = t.gold_grade)
        FROM raw.eval_labels AS l JOIN raw.eval_tasks AS t USING (task_id)) AS raw_gold_ok,
-    (SELECT SUM(gold_labels) FROM marts.weekly_eval_ops) AS mart_gold,
-    (SELECT SUM(gold_correct) FROM marts.weekly_eval_ops) AS mart_gold_ok
+    (SELECT SUM(gold_labels) FROM marts.agg_eval_ops_weekly) AS mart_gold,
+    (SELECT SUM(gold_correct) FROM marts.agg_eval_ops_weekly) AS mart_gold_ok
 ),
 -- I7 과제당 첫 제출 평가자 수 > labels_per_task, 배치 완료 > 목표
 over_label AS (
   SELECT
     (SELECT COUNT(*) FROM (
        SELECT l.task_id, ANY_VALUE(b.labels_per_task) AS lpt, COUNT(DISTINCT l.rater_id) AS n
-       FROM staging.int_label AS l JOIN raw.eval_batches AS b USING (batch_id)
+       FROM staging.int_eval_label AS l JOIN raw.eval_batches AS b USING (batch_id)
        WHERE l.kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' AND NOT l.is_rework
        GROUP BY 1
      ) WHERE n > lpt)
-    + (SELECT COUNTIF(done_tasks > target_tasks) FROM marts.weekly_batch) AS violations
+    + (SELECT COUNTIF(done_tasks > target_tasks) FROM marts.lst_eval_batch_weekly) AS violations
 ),
 -- C20 실패 출처 편입 검색어: 추출일 직전 7일(서버 로그, 요청 KST 날짜) 검색 20건 이상 · 0건 비율 30% 이상이어야 한다
 failed_src AS (
@@ -478,22 +478,22 @@ failed_src AS (
 -- C22 순위 모델 채점: 해석된 검색어의 학습 쌍 vs 채점 결과 (+ 양쪽 키 불일치)
 ml_score AS (
   SELECT
-    (SELECT COUNT(*) FROM staging.ml_ranker_pairs AS p JOIN raw.ml_query_parse AS q USING (query_norm)
+    (SELECT COUNT(*) FROM staging.int_ranker_train_pair AS p JOIN raw.ml_query_parse AS q USING (query_norm)
      WHERE q.query_intent != 'other') AS pairs_n,
     (SELECT COUNT(*) FROM raw.ml_ranker_scores) AS scores_n,
-    (SELECT COUNT(*) FROM staging.ml_ranker_pairs AS p JOIN raw.ml_query_parse AS q USING (query_norm)
+    (SELECT COUNT(*) FROM staging.int_ranker_train_pair AS p JOIN raw.ml_query_parse AS q USING (query_norm)
      LEFT JOIN raw.ml_ranker_scores AS s USING (query_norm, item_type, item_id)
      WHERE q.query_intent != 'other' AND s.query_norm IS NULL)
     + (SELECT COUNT(*) FROM raw.ml_ranker_scores AS s
-       LEFT JOIN staging.ml_ranker_pairs AS p USING (query_norm, item_type, item_id) WHERE p.query_norm IS NULL) AS orphan
+       LEFT JOIN staging.int_ranker_train_pair AS p USING (query_norm, item_type, item_id) WHERE p.query_norm IS NULL) AS orphan
 ),
--- C23 순위 모델 평가 마트: 학습 쌍 vs ranker_eval (행 + 정답 등급 합)
+-- C23 순위 모델 평가 마트: 학습 쌍 vs ml_ranker_pair_eval (행 + 정답 등급 합)
 ml_eval AS (
   SELECT
-    (SELECT COUNT(*) FROM staging.ml_ranker_pairs) AS pairs_n,
-    (SELECT SUM(label) FROM staging.ml_ranker_pairs) AS pairs_label,
-    (SELECT COUNT(*) FROM marts.ranker_eval) AS mart_n,
-    (SELECT SUM(label) FROM marts.ranker_eval) AS mart_label
+    (SELECT COUNT(*) FROM staging.int_ranker_train_pair) AS pairs_n,
+    (SELECT SUM(label) FROM staging.int_ranker_train_pair) AS pairs_label,
+    (SELECT COUNT(*) FROM marts.ml_ranker_pair_eval) AS mart_n,
+    (SELECT SUM(label) FROM marts.ml_ranker_pair_eval) AS mart_label
 ),
 -- I10 순위 모델 산출 짝: 버전이 하나가 아님 + 중요도 비중 합 ≠ 1 + 검색 로그 검색어 중 해석 표에 없는 것
 ml_ver AS (
@@ -502,9 +502,9 @@ ml_ver AS (
        SELECT parser_version AS v FROM raw.ml_query_parse
        UNION ALL SELECT model_version FROM raw.ml_ranker_scores
        UNION ALL SELECT model_version FROM raw.ml_ranker_features
-       UNION ALL SELECT model_version FROM marts.ranker_feature)) - 1
-    + IF(ABS((SELECT SUM(gain_share) FROM marts.ranker_feature) - 1) > 0.001, 1, 0)
-    + (SELECT COUNT(DISTINCT s.query_norm) FROM staging.int_search AS s
+       UNION ALL SELECT model_version FROM marts.ml_ranker_feature)) - 1
+    + IF(ABS((SELECT SUM(gain_share) FROM marts.ml_ranker_feature) - 1) > 0.001, 1, 0)
+    + (SELECT COUNT(DISTINCT s.query_norm) FROM staging.int_search_request AS s
        LEFT JOIN raw.ml_query_parse AS q USING (query_norm)
        WHERE s.kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31' AND q.query_norm IS NULL) AS bad
 ),
@@ -512,83 +512,83 @@ ml_ver AS (
 ml_parse AS (
   SELECT
     (SELECT COUNT(*) FROM (
-       SELECT DISTINCT s.query_norm, s.query_intent FROM staging.int_search AS s
+       SELECT DISTINCT s.query_norm, s.query_intent FROM staging.int_search_request AS s
        WHERE s.kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31') AS s
      JOIN raw.ml_query_parse AS q USING (query_norm) WHERE q.query_intent != s.query_intent)
-    + ABS((SELECT SUM(requests) FROM marts.ranker_query_eval)
-          - (SELECT COUNT(*) FROM staging.int_search WHERE kst_date BETWEEN DATE '2026-06-22' AND DATE '2026-07-05')) AS bad
+    + ABS((SELECT SUM(requests) FROM marts.ml_ranker_query_eval)
+          - (SELECT COUNT(*) FROM staging.int_search_request WHERE kst_date BETWEEN DATE '2026-06-22' AND DATE '2026-07-05')) AS bad
 ),
 checks AS (
   SELECT 'C1a' AS check_id, 'reconcile' AS category, '결제 건수: 로그 vs 원장' AS check_name,
-         'events_clean purchase' AS left_label, CAST(l.purchases AS FLOAT64) AS left_value,
+         'fct_traffic_event purchase' AS left_label, CAST(l.purchases AS FLOAT64) AS left_value,
          'raw.db_payments 행 (kind = ticket)' AS right_label, CAST(g.payments AS FLOAT64) AS right_value,
          CAST(ABS(l.purchases - g.payments) AS FLOAT64) AS observed, 0.0 AS lower_bound, 0.0 AS upper_bound,
          CAST(NULL AS STRING) AS note
   FROM log_ev AS l, ledger AS g
   UNION ALL
   SELECT 'C1b', 'reconcile', '결제 금액: 로그 vs 원장',
-         'events_clean purchase value 합', l.purchase_amount, 'raw.db_payments amount 합 (kind = ticket)', g.payment_amount,
+         'fct_traffic_event purchase value 합', l.purchase_amount, 'raw.db_payments amount 합 (kind = ticket)', g.payment_amount,
          ABS(l.purchase_amount - g.payment_amount), 0, 0, NULL
   FROM log_ev AS l, ledger AS g
   UNION ALL
   SELECT 'C2', 'reconcile', '신청 건수: 로그 vs 원장',
-         'events_clean apply_event', l.applications, 'raw.db_applications 행', g.applications,
+         'fct_traffic_event apply_event', l.applications, 'raw.db_applications 행', g.applications,
          ABS(l.applications - g.applications), 0, 0, NULL
   FROM log_ev AS l, ledger AS g
   UNION ALL
   SELECT 'C3', 'reconcile', '일 방문 사람: 마트 합 vs 중간 표',
-         'marts.daily_metrics persons 합', mart_v, 'int_person_day is_visit 재집계', stg_v,
+         'marts.agg_traffic_daily persons 합', mart_v, 'int_traffic_person_day is_visit 재집계', stg_v,
          ABS(mart_v - stg_v) + bad_days, 0, 0, FORMAT('불일치 날짜 %d', bad_days)
   FROM c3
   UNION ALL
   SELECT 'C4', 'reconcile', '주간 코호트 크기: 0주차 vs 첫 방문',
-         'marts.weekly_cohort 0주차 cohort_size 합', mart_v, 'int_person_day 첫 방문 사람', stg_v,
+         'marts.coh_traffic_weekly 0주차 cohort_size 합', mart_v, 'int_traffic_person_day 첫 방문 사람', stg_v,
          ABS(mart_v - stg_v) + bad_weeks, 0, 0, FORMAT('불일치 코호트 주 %d', bad_weeks)
   FROM c4
   UNION ALL
   SELECT 'C5', 'reconcile', '채널 합: 세션 채널 마트 vs 세션 표',
-         'marts.daily_channel sessions + auto_load_sessions 합', mart_v, 'int_session 행', stg_v,
+         'marts.agg_traffic_channel_daily sessions + auto_load_sessions 합', mart_v, 'int_traffic_session 행', stg_v,
          ABS(mart_v - stg_v) + bad_days, 0, 0, FORMAT('불일치 날짜 %d', bad_days)
   FROM c5
   UNION ALL
   SELECT 'C6', 'reconcile', '오디언스 퍼널: 신규 + 재방문 vs WAU',
-         'weekly_audience_funnel landing new+returning 합', mart_v, 'weekly_activity wau 합', ref_v,
+         'agg_funnel_audience_weekly landing new+returning 합', mart_v, 'agg_traffic_weekly wau 합', ref_v,
          ABS(mart_v - ref_v) + bad_keys, 0, 0, FORMAT('불일치 주 × 세그먼트 %d', bad_keys)
   FROM c6
   UNION ALL
   SELECT 'C7', 'reconcile', '경로 1단계 세션 vs 주간 방문 세션',
-         'weekly_path step 1 sessions 합', mart_v, 'weekly_activity valid_sessions 합', ref_v,
+         'agg_funnel_path_weekly step 1 sessions 합', mart_v, 'agg_traffic_weekly valid_sessions 합', ref_v,
          ABS(mart_v - ref_v) + bad_keys, 0, 0, FORMAT('불일치 주 × 세그먼트 %d', bad_keys)
   FROM c7
   UNION ALL
   SELECT 'C8', 'reconcile', '사람 마트 방문 고유 vs 일 마트 방문 사람',
-         'person_day visited 고유 사람 합', mart_v, 'daily_metrics persons 합', ref_v,
+         'agg_traffic_person_daily visited 고유 사람 합', mart_v, 'agg_traffic_daily persons 합', ref_v,
          ABS(mart_v - ref_v) + bad_keys, 0, 0, FORMAT('불일치 일 × 세그먼트 %d', bad_keys)
   FROM c8
   UNION ALL
   SELECT 'C9', 'reconcile', '티켓 결제 금액: 매출 마트 vs 결제 원장',
-         'daily_revenue ticket paid_amount + refund_amount 합', mart_v, 'raw.db_payments amount 합 (kind = ticket)', raw_v,
+         'agg_revenue_daily ticket paid_amount + refund_amount 합', mart_v, 'raw.db_payments amount 합 (kind = ticket)', raw_v,
          ABS(mart_v - raw_v) + bad_days + bad_rows, 0, 0,
          FORMAT('불일치 결제일 %d, gmv - discount != paid 행 %d', bad_days, bad_rows)
   FROM c9
   UNION ALL
   SELECT 'C10', 'reconcile', '일별 활성 구독자: 구독 마트 vs 구독 원장',
-         'daily_subscription active_subscribers 합', mart_v, 'db_subscriptions 활성일 재집계 합', raw_v,
+         'agg_member_subscription_daily active_subscribers 합', mart_v, 'db_subscriptions 활성일 재집계 합', raw_v,
          ABS(mart_v - raw_v) + bad_days, 0, 0, FORMAT('불일치 날짜 %d', bad_days)
   FROM c10
   UNION ALL
   SELECT 'C11', 'reconcile', '등록 공간 누적: 상권 마트 vs 공간 원장',
-         'daily_venue_registry registered_total 합', mart_v, 'db_venues 등록일 누적 합', raw_v,
+         'agg_venue_district_daily registered_total 합', mart_v, 'db_venues 등록일 누적 합', raw_v,
          ABS(mart_v - raw_v) + bad_days, 0, 0, FORMAT('불일치 날짜 %d', bad_days)
   FROM c11
   UNION ALL
   SELECT 'C14', 'reconcile', '수수료 매출: 매출 마트 vs 주문 원장',
-         'daily_revenue ticket net_amount 합', mart_v, 'fct_order fee_amount 합 (결제)', stg_v,
+         'agg_revenue_daily ticket net_amount 합', mart_v, 'fct_order fee_amount 합 (결제)', stg_v,
          ABS(mart_v - stg_v) + bad_keys, 0, 0, FORMAT('불일치 결제일 × 등급 %d', bad_keys)
   FROM c14
   UNION ALL
   SELECT 'C15', 'reconcile', '월말 계약: 계약 월 마트 vs 계약 차원',
-         'monthly_contract all contracts_eom 합', mart_v, 'dim_contract 월말 활성 재집계 합', ref_v,
+         'agg_venue_contract_monthly all contracts_eom 합', mart_v, 'dim_venue_contract 월말 활성 재집계 합', ref_v,
          ABS(mart_v - ref_v) + bad_months + bad_bridges, 0, 0,
          FORMAT('불일치 월(계약 수·월말 MRR·계약 수 다리) %d, MRR 다리 위반 행 %d', bad_months, bad_bridges)
   FROM c15
@@ -650,17 +650,17 @@ checks AS (
   FROM integrity
   UNION ALL
   SELECT 'C12a', 'reconcile', '신청 건수 전 기간: 일 마트(로그) vs 행사 마트(원장)',
-         'daily_metrics applies 합', dm_applies, 'daily_event applies 합', de_applies,
+         'agg_traffic_daily applies 합', dm_applies, 'lst_event_daily applies 합', de_applies,
          ABS(dm_applies - de_applies), 0, 0, NULL
   FROM c12
   UNION ALL
   SELECT 'C12b', 'reconcile', '결제 금액 전 기간: 일 마트(로그) vs 행사 마트(원장)',
-         'daily_metrics pay_amount 합', dm_amount, 'daily_event pay_amount 합', de_amount,
+         'agg_traffic_daily pay_amount 합', dm_amount, 'lst_event_daily pay_amount 합', de_amount,
          ABS(dm_amount - de_amount), 0, 0, NULL
   FROM c12
   UNION ALL
   SELECT 'C13', 'reconcile', '기준일 파트너 공간: 상권 마트 vs 공간 스냅샷',
-         'daily_venue_registry partner_total (마지막 날 합)', mart_v, 'venue_registry is_partner 수', snap_v,
+         'agg_venue_district_daily partner_total (마지막 날 합)', mart_v, 'lst_venue_snapshot is_partner 수', snap_v,
          ABS(mart_v - snap_v), 0, 0, NULL
   FROM c13
   UNION ALL
@@ -670,7 +670,7 @@ checks AS (
   FROM cross_day
   UNION ALL
   SELECT 'C16', 'reconcile', '검색 요청: 서버 로그 vs 중간 표 vs 일 마트 (+ 날짜별 불일치 일수)',
-         'raw.search_log 행', raw_n, 'daily_search searches 합', mart_v,
+         'raw.search_log 행', raw_n, 'agg_search_daily searches 합', mart_v,
          ABS(raw_n - mart_v) + ABS(stg_v - mart_v) + bad_days, 0, 0, NULL
   FROM c16
   UNION ALL
@@ -689,7 +689,7 @@ checks AS (
   FROM srch
   UNION ALL
   SELECT 'C21', 'reconcile', '검색 클릭: 서버 클릭 로그 클릭 요청 vs 중간 표 클릭 (+ 요청 로그에 없는 클릭)',
-         'search_click_log 클릭 요청', click_requests, 'int_search is_clicked', clicked,
+         'search_click_log 클릭 요청', click_requests, 'int_search_request is_clicked', clicked,
          ABS(click_requests - clicked) + orphan, 0, 0, NULL
   FROM clk, srch
   UNION ALL
@@ -706,12 +706,12 @@ checks AS (
   FROM srch
   UNION ALL
   SELECT 'C18', 'reconcile', '라벨 수: 원천 vs 평가 운영 주간 마트',
-         'raw.eval_labels 행', raw_labels, 'weekly_eval_ops labels 합', mart_labels,
+         'raw.eval_labels 행', raw_labels, 'agg_eval_ops_weekly labels 합', mart_labels,
          ABS(raw_labels - mart_labels), 0, 0, NULL
   FROM lab
   UNION ALL
   SELECT 'C19', 'reconcile', '정답셋 성분: 원천 재집계 vs 주간 마트 (첫 제출 라벨 수 + 정답 수)',
-         '원천 정답셋 첫 제출 / 정답', raw_gold + raw_gold_ok, 'weekly_eval_ops gold_labels + gold_correct', mart_gold + mart_gold_ok,
+         '원천 정답셋 첫 제출 / 정답', raw_gold + raw_gold_ok, 'agg_eval_ops_weekly gold_labels + gold_correct', mart_gold + mart_gold_ok,
          ABS(raw_gold - mart_gold) + ABS(raw_gold_ok - mart_gold_ok), 0, 0, NULL
   FROM lab
   UNION ALL
@@ -729,8 +729,8 @@ checks AS (
          ABS(pairs_n - scores_n) + orphan, 0, 0, NULL
   FROM ml_score
   UNION ALL
-  SELECT 'C23', 'reconcile', '순위 모델 평가 마트: 학습 쌍 vs ranker_eval (행 + 정답 등급 합)',
-         'ml_ranker_pairs 행', pairs_n, 'ranker_eval 행', mart_n,
+  SELECT 'C23', 'reconcile', '순위 모델 평가 마트: 학습 쌍 vs ml_ranker_pair_eval (행 + 정답 등급 합)',
+         'int_ranker_train_pair 행', pairs_n, 'ml_ranker_pair_eval 행', mart_n,
          ABS(pairs_n - mart_n) + ABS(pairs_label - mart_label), 0, 0, NULL
   FROM ml_eval
   UNION ALL

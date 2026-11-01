@@ -27,7 +27,7 @@
 | **검색** | **보고서** |
 | ![검색 탭: 검색 성공률·결과 0건 비율 추이, 의도 유형별, 실패 검색어와 평가 편입일](docs/img/search.png) | ![보고서: 검색 품질 개선 8단계, 랭킹 A/B 결과 보고의 지표별 판정 표](docs/img/reports.png) |
 | **주간 코호트** | **프로젝트 개요** |
-| ![주간 탭: WAU·재방문 비중, 주간 방문자, 코호트 리텐션 히트맵, 주간 브리핑](docs/img/weekly_cohort.png) | ![프로젝트 개요: 가상 프로덕트, 핵심 퍼널 5화면, 데이터 흐름](docs/img/about.png) |
+| ![주간 탭: WAU·재방문 비중, 주간 방문자, 코호트 리텐션 히트맵, 주간 브리핑](docs/img/coh_traffic_weekly.png) | ![프로젝트 개요: 가상 프로덕트, 핵심 퍼널 5화면, 데이터 흐름](docs/img/about.png) |
 | **데이터 카탈로그** | **공간** |
 | ![데이터 카탈로그: 층별 표 목록, 스키마·컬럼 설명, 마트 미리보기](docs/img/data.png) | ![공간 탭: 등록·파트너 공간, 서울 상권 분포 지도, 파트너 공간 표](docs/img/venues.png) |
 | **지표 가이드** | **라벨링 운영 (보고서)** |
@@ -107,7 +107,7 @@ uv run generator/validate.py --data data/ --weeks 52 --end-date 2026-09-20
 scripts/bq.sh login            # 최초 1회
 bigquery/load_all.sh
 
-# 2-1. 순위 모델: staging.ml_ranker_pairs 를 읽어 학습·채점 → data/model/ (macOS 는 brew install libomp 한 번)
+# 2-1. 순위 모델: staging.int_ranker_train_pair 를 읽어 학습·채점 → data/model/ (macOS 는 brew install libomp 한 번)
 uv run --group ml python -m ranker.train
 bigquery/load_all.sh --match 'raw.ml_|marts.ranker|reconciliation|freshness'   # 모델 산출 적재 → 마트 → 검사
 

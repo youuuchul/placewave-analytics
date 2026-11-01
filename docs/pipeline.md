@@ -31,11 +31,11 @@ python3 bigquery/build_catalog.py --export dashboard/public/catalog.json   # + �
 | 상황 | 명령 |
 |---|---|
 | 생성기를 다시 돌렸다 | `bigquery/load_all.sh` |
-| 채널 규칙만 바꿨다 (`01_map_channel.sql`) | `--only 2` 후 `--skip-raw` (4단계부터 다시 계산돼야 한다) |
-| 수수료율만 바꿨다 (`01_map_fee_rate.sql`) | `--only 2` → `--only 6` → `--only 7` → `--only 8` (주문 원장 수수료부터 마트까지) |
+| 채널 규칙만 바꿨다 (`01_map_traffic_channel.sql`) | `--only 2` 후 `--skip-raw` (4단계부터 다시 계산돼야 한다) |
+| 수수료율만 바꿨다 (`01_map_revenue_fee_rate.sql`) | `--only 2` → `--only 6` → `--only 7` → `--only 8` (주문 원장 수수료부터 마트까지) |
 | 마트 SQL 하나를 고쳤다 | `--only 7` 후 `--only 8` |
 | 검사 기준만 바꿨다 | `--only 8` |
-| 라벨이 바뀌었다(순위 모델 다시 학습) | `--only 6 --match ml_ranker_pairs` → `uv run --group ml python -m ranker.train` → `--match 'raw.ml_|marts.ranker'` → `--only 8` (학습 쌍과 채점이 어긋나면 검사 C22·C23 이 실패한다) |
+| 라벨이 바뀌었다(순위 모델 다시 학습) | `--only 6 --match int_ranker_train_pair` → `uv run --group ml python -m ranker.train` → `--match 'raw.ml_|marts.ranker'` → `--only 8` (학습 쌍과 채점이 어긋나면 검사 C22·C23 이 실패한다) |
 
 `--only` 는 앞 단계 결과가 이미 있다고 가정한다. 상위 표를 고쳤으면 그 단계부터 끝까지 돌리는 편이 안전하다(`--skip-raw` 는 2단계부터 전부).
 
@@ -78,13 +78,13 @@ ORDER BY started_at;
 
 | 단계 | 처리량 | 비고 |
 |---|---:|---|
-| 3 `events_clean` | 약 220MB | 원천 전 열을 한 번 읽는 유일한 단계 |
-| 4 `int_session` | 약 140MB | 정제 이벤트 전체 |
-| 7 `daily_event` · `daily_venue` | 각 약 60MB | 정제 이벤트에서 필요한 열만 |
-| 7 `weekly_path` | 약 68MB | 정제 이벤트 `screen_view` 만, 필요한 열만 |
+| 3 `fct_traffic_event` | 약 220MB | 원천 전 열을 한 번 읽는 유일한 단계 |
+| 4 `int_traffic_session` | 약 140MB | 정제 이벤트 전체 |
+| 7 `lst_event_daily` · `lst_venue_daily` | 각 약 60MB | 정제 이벤트에서 필요한 열만 |
+| 7 `agg_funnel_path_weekly` | 약 68MB | 정제 이벤트 `screen_view` 만, 필요한 열만 |
 | 나머지 | 각 25MB 이하 | |
 
-- 이벤트 표(`raw.ga4_events`, `staging.events_clean`)는 일 파티션 + 파티션 필터 필수다. 전체 재생성 SQL도 기간을 명시한다.
+- 이벤트 표(`raw.ga4_events`, `staging.fct_traffic_event`)는 일 파티션 + 파티션 필터 필수다. 전체 재생성 SQL도 기간을 명시한다.
 - 단계마다 `--maximum_bytes_billed` 상한(`NP_MAX_BYTES`, 기본 5GB)이 걸려 있어 상한을 넘는 쿼리는 실행되지 않는다.
 - 마트·중간 표는 날짜 파티션과 세그먼트 클러스터를 둔다. 화면 조회는 기간 필터로 파티션만 읽는다.
 

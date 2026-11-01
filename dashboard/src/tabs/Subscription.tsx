@@ -101,20 +101,20 @@ function membersAt(signups: Map<string, number>, d: string): number {
 }
 
 export default function Subscription({ data, range }: TabProps) {
-  const rows = data.daily_subscription
-  const pdL = useTable(data, 'person_day')
+  const rows = data.agg_member_subscription_daily
+  const pdL = useTable(data, 'agg_traffic_person_daily')
   const pd = ready(pdL)
   const pw = waitOf(pdL)
   const cmp = useMemo(() => (pd ? compare(pd, range.from, range.to) : null), [pd, range.from, range.to])
   const signups = useMemo(() => {
     const m = new Map<string, number>()
-    for (const r of data.daily_metrics) m.set(r.kst_date, (m.get(r.kst_date) ?? 0) + r.signups)
+    for (const r of data.agg_traffic_daily) m.set(r.kst_date, (m.get(r.kst_date) ?? 0) + r.signups)
     return m
   }, [data])
   const heat = useMemo(
     () =>
       cohortHeat(
-        data.subscription_cohort ?? [],
+        data.coh_member_subscription_monthly ?? [],
         range.to,
         (r, f) => ratio(r.retained, f.cohort_size),
         (f) => num(f.cohort_size),
@@ -143,8 +143,8 @@ export default function Subscription({ data, range }: TabProps) {
   const endPrev = at(rows, range.prevTo)
   const w = span(rows, range.from, range.to)
   const wp = span(rows, range.prevFrom, range.prevTo)
-  const rev = data.daily_revenue ? sumRevenue(data.daily_revenue, range.from, range.to) : null
-  const revPrev = data.daily_revenue ? sumRevenue(data.daily_revenue, range.prevFrom, range.prevTo) : null
+  const rev = data.agg_revenue_daily ? sumRevenue(data.agg_revenue_daily, range.from, range.to) : null
+  const revPrev = data.agg_revenue_daily ? sumRevenue(data.agg_revenue_daily, range.prevFrom, range.prevTo) : null
   const discount = rows[0]?.discount_amount != null ? w.discount : (rev?.discount ?? 0)
   const discountPrev = rows[0]?.discount_amount != null ? wp.discount : (revPrev?.discount ?? 0)
   const lv = ltv(rev?.membership ?? 0, discount, w.subMonths, w.rate)

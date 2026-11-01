@@ -3,9 +3,9 @@
 
 -- ① 개요·퍼널·회원·구독·공간·행사·매출 구성
 WITH
-pd28 AS (SELECT * FROM staging.int_person_day WHERE kst_date BETWEEN '2026-08-24' AND '2026-09-20'),
-pd1y AS (SELECT * FROM staging.int_person_day WHERE kst_date BETWEEN '2025-09-22' AND '2026-09-20'),
-pd90 AS (SELECT * FROM staging.int_person_day WHERE kst_date BETWEEN '2026-06-23' AND '2026-09-20'),
+pd28 AS (SELECT * FROM staging.int_traffic_person_day WHERE kst_date BETWEEN '2026-08-24' AND '2026-09-20'),
+pd1y AS (SELECT * FROM staging.int_traffic_person_day WHERE kst_date BETWEEN '2025-09-22' AND '2026-09-20'),
+pd90 AS (SELECT * FROM staging.int_traffic_person_day WHERE kst_date BETWEEN '2026-06-23' AND '2026-09-20'),
 last28 AS (
   SELECT person_id, ARRAY_AGG(member_seg ORDER BY kst_date DESC LIMIT 1)[OFFSET(0)] AS seg
   FROM pd28 WHERE is_visit GROUP BY 1
@@ -28,7 +28,7 @@ plan AS (
     ROUND(SUM(IF(kst_date BETWEEN '2025-09-22' AND '2026-09-20', day_fee, 0))) AS plan1y,
     COUNT(DISTINCT IF(kst_date = '2026-09-20', venue_id, NULL)) AS partners_end,
     SUM(IF(kst_date = '2026-09-20', monthly_fee, 0)) AS plan_mrr_end
-  FROM staging.int_contract_day
+  FROM staging.int_venue_contract_day
 ),
 tk AS (
   SELECT
@@ -39,17 +39,17 @@ tk28 AS (SELECT * FROM tk WHERE paid_date BETWEEN '2026-08-24' AND '2026-09-20')
 tk1y AS (SELECT * FROM tk WHERE paid_date BETWEEN '2025-09-22' AND '2026-09-20'),
 sub_end AS (
   SELECT COUNT(DISTINCT member_id) AS active, SUM(price) AS mrr
-  FROM staging.dim_subscription WHERE start_date <= '2026-09-20' AND (end_date IS NULL OR end_date > '2026-09-20')
+  FROM staging.dim_member_subscription WHERE start_date <= '2026-09-20' AND (end_date IS NULL OR end_date > '2026-09-20')
 ),
 sub_days AS (
   SELECT SUM(n) AS active_days FROM (
     SELECT d, COUNT(DISTINCT member_id) AS n
-    FROM staging.dim_subscription, UNNEST(GENERATE_DATE_ARRAY('2026-08-24', '2026-09-20')) AS d
+    FROM staging.dim_member_subscription, UNNEST(GENERATE_DATE_ARRAY('2026-08-24', '2026-09-20')) AS d
     WHERE start_date <= d AND (end_date IS NULL OR end_date > d) GROUP BY d)
 ),
 sub_flow AS (
   SELECT COUNTIF(start_date BETWEEN '2026-08-24' AND '2026-09-20') AS new_s, COUNTIF(end_date BETWEEN '2026-08-24' AND '2026-09-20') AS churn_s
-  FROM staging.dim_subscription
+  FROM staging.dim_member_subscription
 )
 SELECT '01 개요 28' AS item, '결제' AS k, CAST(SUM(purchases) AS FLOAT64) AS v FROM pd28
 UNION ALL SELECT '01 개요 28', '방문자', COUNT(DISTINCT IF(is_visit, person_id, NULL)) FROM pd28
@@ -85,8 +85,8 @@ UNION ALL SELECT '07 구독 28', '회원 대비 구독 비중', active / (SELECT
 UNION ALL SELECT '07 구독 28', '멤버 할인 부담률', (SELECT SUM(discount_amount) FROM tk28 WHERE payment_status = 'paid') / sub28 FROM subr
 UNION ALL SELECT '08 공간', '등록 공간', COUNTIF(DATE(registered_at, 'Asia/Seoul') <= '2026-09-20') FROM raw.db_venues
 UNION ALL SELECT '08 공간', '기간 신규', COUNTIF(DATE(registered_at, 'Asia/Seoul') BETWEEN '2026-08-24' AND '2026-09-20') FROM raw.db_venues
-UNION ALL SELECT '08 공간', '신규 계약', COUNTIF(start_date BETWEEN '2026-08-24' AND '2026-09-20') FROM staging.dim_contract
-UNION ALL SELECT '08 공간', '계약 해지', COUNTIF(end_date BETWEEN '2026-08-24' AND '2026-09-20') FROM staging.dim_contract
+UNION ALL SELECT '08 공간', '신규 계약', COUNTIF(start_date BETWEEN '2026-08-24' AND '2026-09-20') FROM staging.dim_venue_contract
+UNION ALL SELECT '08 공간', '계약 해지', COUNTIF(end_date BETWEEN '2026-08-24' AND '2026-09-20') FROM staging.dim_venue_contract
 UNION ALL SELECT '08 공간', '파트너 플랜 MRR', plan_mrr_end FROM plan
 UNION ALL SELECT '10 흐름 28', '신청', SUM(applications) FROM pd28
 UNION ALL SELECT '10 흐름 28', '결제 금액', SUM(purchase_amount) FROM pd28
@@ -107,17 +107,17 @@ ORDER BY 1, 2
 
 -- ② 공간 계약 월 기준(2026-08)·유입·캠페인·주간(9/14 주)·월간(2026-08)
 WITH
-cd AS (SELECT * FROM staging.int_contract_day),
+cd AS (SELECT * FROM staging.int_venue_contract_day),
 bom AS (SELECT COUNT(DISTINCT contract_id) AS n, SUM(monthly_fee) AS mrr FROM cd WHERE kst_date = '2026-07-31'),
 eom AS (SELECT COUNT(DISTINCT contract_id) AS n, SUM(monthly_fee) AS mrr FROM cd WHERE kst_date = '2026-08-31'),
-ended AS (SELECT contract_id, end_date FROM staging.dim_contract WHERE end_date BETWEEN '2026-08-01' AND '2026-08-31'),
+ended AS (SELECT contract_id, end_date FROM staging.dim_venue_contract WHERE end_date BETWEEN '2026-08-01' AND '2026-08-31'),
 churn_mrr AS (
   SELECT SUM(c.monthly_fee) AS v FROM ended e JOIN cd c ON c.contract_id = e.contract_id AND c.kst_date = DATE_SUB(e.end_date, INTERVAL 1 DAY)
 ),
 chg AS (
   SELECT COUNTIF(direction = 'upgrade') AS up, COUNTIF(direction = 'downgrade') AS down,
     SUM(IF(direction = 'upgrade', to_fee - from_fee, 0)) AS exp, SUM(IF(direction = 'downgrade', from_fee - to_fee, 0)) AS con
-  FROM staging.dim_contract_change WHERE change_date BETWEEN '2026-08-01' AND '2026-08-31'
+  FROM staging.fct_venue_contract_change WHERE change_date BETWEEN '2026-08-01' AND '2026-08-31'
 ),
 aug AS (
   SELECT
@@ -126,21 +126,21 @@ aug AS (
     SUM(IF(fee_tier IN ('basic', 'pro') AND payment_status = 'paid', list_amount, 0)) AS pgmv
   FROM staging.fct_order WHERE kind = 'ticket' AND is_paid AND paid_date BETWEEN '2026-08-01' AND '2026-08-31'
 ),
-ss28 AS (SELECT * FROM staging.int_session WHERE session_date BETWEEN '2026-08-24' AND '2026-09-20' AND NOT is_auto_load),
-camp AS (SELECT SUM(spend) AS spend, SUM(impressions) AS imp, SUM(clicks) AS clk FROM staging.ad_spend),
-adss AS (SELECT * FROM staging.int_session WHERE session_date BETWEEN '2025-10-20' AND '2026-09-20' AND NOT is_auto_load AND session_channel1 = 'paid'),
-wk AS (SELECT * FROM staging.int_person_day WHERE kst_date BETWEEN '2026-09-14' AND '2026-09-20' AND is_visit),
+ss28 AS (SELECT * FROM staging.int_traffic_session WHERE session_date BETWEEN '2026-08-24' AND '2026-09-20' AND NOT is_auto_load),
+camp AS (SELECT SUM(spend) AS spend, SUM(impressions) AS imp, SUM(clicks) AS clk FROM staging.fct_ads_spend),
+adss AS (SELECT * FROM staging.int_traffic_session WHERE session_date BETWEEN '2025-10-20' AND '2026-09-20' AND NOT is_auto_load AND session_channel1 = 'paid'),
+wk AS (SELECT * FROM staging.int_traffic_person_day WHERE kst_date BETWEEN '2026-09-14' AND '2026-09-20' AND is_visit),
 wkp AS (SELECT person_id, ANY_VALUE(first_visit_date) AS fv, COUNT(DISTINCT kst_date) AS days FROM wk GROUP BY 1),
-coh AS (SELECT DISTINCT person_id FROM staging.int_person_day WHERE is_visit AND first_visit_date BETWEEN '2026-09-07' AND '2026-09-13'),
-m8 AS (SELECT * FROM staging.int_person_day WHERE kst_date BETWEEN '2026-08-01' AND '2026-08-31' AND is_visit),
+coh AS (SELECT DISTINCT person_id FROM staging.int_traffic_person_day WHERE is_visit AND first_visit_date BETWEEN '2026-09-07' AND '2026-09-13'),
+m8 AS (SELECT * FROM staging.int_traffic_person_day WHERE kst_date BETWEEN '2026-08-01' AND '2026-08-31' AND is_visit),
 o8 AS (SELECT * FROM staging.fct_order WHERE kind = 'ticket' AND applied_date BETWEEN '2026-08-01' AND '2026-08-31'),
 c8 AS (
-  SELECT DATE_TRUNC(first_visit_date, WEEK(MONDAY)) AS w, person_id FROM staging.int_person_day
+  SELECT DATE_TRUNC(first_visit_date, WEEK(MONDAY)) AS w, person_id FROM staging.int_traffic_person_day
   WHERE is_visit AND DATE_TRUNC(first_visit_date, WEEK(MONDAY)) BETWEEN '2026-08-01' AND '2026-08-31' GROUP BY 1, 2
 ),
 c8r AS (
   SELECT COUNT(*) AS n, COUNTIF(EXISTS(
-    SELECT 1 FROM staging.int_person_day p WHERE p.person_id = c8.person_id AND p.is_visit AND p.kst_date BETWEEN DATE_ADD(c8.w, INTERVAL 7 DAY) AND DATE_ADD(c8.w, INTERVAL 13 DAY))) AS r
+    SELECT 1 FROM staging.int_traffic_person_day p WHERE p.person_id = c8.person_id AND p.is_visit AND p.kst_date BETWEEN DATE_ADD(c8.w, INTERVAL 7 DAY) AND DATE_ADD(c8.w, INTERVAL 13 DAY))) AS r
   FROM c8
 )
 SELECT '09 계약 2026-08' AS item, '계약 월 해지율' AS k, (SELECT COUNT(*) FROM ended) / bom.n AS v FROM bom
@@ -188,45 +188,45 @@ ORDER BY 1, 2
 
 -- ③ 검색(28일, 90일 iOS 회원)·실패 검색어 창(3/4~3/31, 9/1~9/7)·라벨링 주(9/14·9/7·7/6)·A/B 집단별·재색인 회귀 구간
 WITH
-s28 AS (SELECT * FROM staging.int_search WHERE kst_date BETWEEN '2026-08-24' AND '2026-09-20'),
-s90 AS (SELECT * FROM staging.int_search WHERE kst_date BETWEEN '2026-06-23' AND '2026-09-20' AND device_platform = 'ios' AND member_seg = 'member'),
+s28 AS (SELECT * FROM staging.int_search_request WHERE kst_date BETWEEN '2026-08-24' AND '2026-09-20'),
+s90 AS (SELECT * FROM staging.int_search_request WHERE kst_date BETWEEN '2026-06-23' AND '2026-09-20' AND device_platform = 'ios' AND member_seg = 'member'),
 qwin AS (
-  SELECT 'D1 3/4~3/31' AS w, query_norm, COUNT(*) AS n, COUNTIF(is_zero_result) AS z FROM staging.int_search
+  SELECT 'D1 3/4~3/31' AS w, query_norm, COUNT(*) AS n, COUNTIF(is_zero_result) AS z FROM staging.int_search_request
   WHERE kst_date BETWEEN '2026-03-04' AND '2026-03-31' GROUP BY 1, 2
   UNION ALL
-  SELECT 'I1 9/1~9/7', query_norm, COUNT(*), COUNTIF(is_zero_result) FROM staging.int_search
+  SELECT 'I1 9/1~9/7', query_norm, COUNT(*), COUNTIF(is_zero_result) FROM staging.int_search_request
   WHERE kst_date BETWEEN '2026-09-01' AND '2026-09-07' GROUP BY 1, 2
 ),
 lab AS (
   SELECT week_start, COUNT(*) AS labels, COUNT(DISTINCT rater_id) AS raters, SUM(handle_seconds) / COUNT(*) AS sec,
-    SUM(IF(is_gold AND NOT is_rework, IF(gold_correct, 1, 0), 0)) AS gold_ok, COUNTIF(is_gold AND NOT is_rework) AS gold,
-    SUM(agree_with_prior) AS agree, SUM(pairs_with_prior) AS pairs, COUNTIF(is_rework) AS rework, COUNTIF(completes_task) AS done
-  FROM staging.int_label WHERE week_start IN ('2026-09-14', '2026-09-07', '2026-07-06') GROUP BY 1
+    SUM(IF(is_gold AND NOT is_rework, IF(is_gold_correct, 1, 0), 0)) AS gold_ok, COUNTIF(is_gold AND NOT is_rework) AS gold,
+    SUM(agree_with_prior) AS agree, SUM(pairs_with_prior) AS pairs, COUNTIF(is_rework) AS rework, COUNTIF(is_task_complete) AS done
+  FROM staging.int_eval_label WHERE week_start IN ('2026-09-14', '2026-09-07', '2026-07-06') GROUP BY 1
 ),
 pe AS (
   SELECT week_start, SUM(POW(n / tot, 2)) AS pe FROM (
     SELECT week_start, grade, COUNT(*) AS n, SUM(COUNT(*)) OVER (PARTITION BY week_start) AS tot
-    FROM staging.int_label WHERE is_final AND week_start IN ('2026-09-14', '2026-09-07', '2026-07-06') GROUP BY 1, 2) GROUP BY 1
+    FROM staging.int_eval_label WHERE is_final AND week_start IN ('2026-09-14', '2026-09-07', '2026-07-06') GROUP BY 1, 2) GROUP BY 1
 ),
-ab AS (SELECT * FROM staging.int_search WHERE kst_date BETWEEN '2026-07-13' AND '2026-07-26'),
+ab AS (SELECT * FROM staging.int_search_request WHERE kst_date BETWEEN '2026-07-13' AND '2026-07-26'),
 ph AS (
   SELECT CASE WHEN kst_date <= '2026-08-31' THEN '1 회귀 전' WHEN kst_date <= '2026-09-04' THEN '2 회귀 중' ELSE '3 핫픽스 후' END AS p, *
-  FROM staging.int_search WHERE kst_date BETWEEN '2026-08-29' AND '2026-09-08'
+  FROM staging.int_search_request WHERE kst_date BETWEEN '2026-08-29' AND '2026-09-08'
 )
-SELECT 'S1 검색 28' AS item, '검색 이용자' AS k, CAST((SELECT COUNT(DISTINCT IF(did_search, person_id, NULL)) FROM staging.int_person_day WHERE kst_date BETWEEN '2026-08-24' AND '2026-09-20') AS FLOAT64) AS v
+SELECT 'S1 검색 28' AS item, '검색 이용자' AS k, CAST((SELECT COUNT(DISTINCT IF(did_search, person_id, NULL)) FROM staging.int_traffic_person_day WHERE kst_date BETWEEN '2026-08-24' AND '2026-09-20') AS FLOAT64) AS v
 UNION ALL SELECT 'S1 검색 28', '검색 성공률', COUNTIF(is_clicked) / COUNT(*) FROM s28
 UNION ALL SELECT 'S1 검색 28', '결과 클릭률', COUNTIF(is_clicked) / COUNTIF(NOT is_zero_result) FROM s28
 UNION ALL SELECT 'S1 검색 28', '결과 0건 비율', COUNTIF(is_zero_result) / COUNT(*) FROM s28
 UNION ALL SELECT 'S1 검색 28', '평균 첫 클릭 순위', AVG(first_click_position) FROM s28
 UNION ALL SELECT 'S1 검색 28', '재검색률', COUNTIF(is_reformulated) / COUNT(*) FROM s28
-UNION ALL SELECT 'S1 검색 28', '검색 세션 신청 전환', COUNTIF(session_applied) / COUNTIF(is_session_first) FROM s28
+UNION ALL SELECT 'S1 검색 28', '검색 세션 신청 전환', COUNTIF(did_session_apply) / COUNTIF(is_session_first) FROM s28
 UNION ALL SELECT 'S1 검색 28', '검색 수', COUNT(*) FROM s28
 UNION ALL SELECT 'S1 검색 28', '검색 세션', COUNTIF(is_session_first) FROM s28
 UNION ALL SELECT 'S2 검색 90 iOS 회원', '검색 성공률', COUNTIF(is_clicked) / COUNT(*) FROM s90
 UNION ALL SELECT 'S2 검색 90 iOS 회원', '결과 0건 비율', COUNTIF(is_zero_result) / COUNT(*) FROM s90
 UNION ALL SELECT 'S2 검색 90 iOS 회원', '평균 첫 클릭 순위', AVG(first_click_position) FROM s90
 UNION ALL SELECT 'S2 검색 90 iOS 회원', '재검색률', COUNTIF(is_reformulated) / COUNT(*) FROM s90
-UNION ALL SELECT 'S2 검색 90 iOS 회원', '검색 세션 신청 전환', COUNTIF(session_applied) / COUNTIF(is_session_first) FROM s90
+UNION ALL SELECT 'S2 검색 90 iOS 회원', '검색 세션 신청 전환', COUNTIF(did_session_apply) / COUNTIF(is_session_first) FROM s90
 UNION ALL SELECT 'S2 검색 90 iOS 회원', '검색 수', COUNT(*) FROM s90
 UNION ALL SELECT 'S2 검색 90 iOS 회원', '검색 세션', COUNTIF(is_session_first) FROM s90
 UNION ALL SELECT w, '검색 수', SUM(n) FROM qwin GROUP BY w
@@ -251,7 +251,7 @@ UNION ALL SELECT CONCAT('E1 ', ranker_version), '평균 첫 클릭 순위', AVG(
 UNION ALL SELECT CONCAT('E1 ', ranker_version), '상위 3위 클릭 비중', COUNTIF(first_click_position <= 3) / COUNTIF(is_clicked) FROM ab GROUP BY ranker_version
 UNION ALL SELECT CONCAT('E1 ', ranker_version), '재검색률', COUNTIF(is_reformulated) / COUNT(*) FROM ab GROUP BY ranker_version
 UNION ALL SELECT CONCAT('E1 ', ranker_version), '결과 클릭률', COUNTIF(is_clicked) / COUNTIF(NOT is_zero_result) FROM ab GROUP BY ranker_version
-UNION ALL SELECT CONCAT('E1 ', ranker_version), '검색 세션 신청 전환', COUNTIF(session_applied) / COUNTIF(is_session_first) FROM ab GROUP BY ranker_version
+UNION ALL SELECT CONCAT('E1 ', ranker_version), '검색 세션 신청 전환', COUNTIF(did_session_apply) / COUNTIF(is_session_first) FROM ab GROUP BY ranker_version
 UNION ALL SELECT CONCAT('I1 ', p), '검색 수', COUNT(*) FROM ph GROUP BY p
 UNION ALL SELECT CONCAT('I1 ', p), '결과 0건 · 전체', COUNTIF(is_zero_result) / COUNT(*) FROM ph GROUP BY p
 UNION ALL SELECT CONCAT('I1 ', p), '결과 0건 · 상권', COUNTIF(is_zero_result AND query_intent = 'region') / COUNTIF(query_intent = 'region') FROM ph GROUP BY p

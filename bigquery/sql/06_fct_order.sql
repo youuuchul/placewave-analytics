@@ -3,8 +3,8 @@
 -- 키: order_id
 -- 파티션·클러스터: applied_date / kind, event_id
 -- 원천: raw.db_applications, raw.db_payments, raw.db_events,
---       staging.int_contract_day (개최일 공간 요금제 → 수수료 등급), staging.map_fee_rate (등급별 수수료율)
--- 소비: staging.dim_event·ml_ranker_pairs, marts.daily_event·daily_venue·monthly_summary·daily_revenue·daily_subscription·venue_registry,
+--       staging.int_venue_contract_day (개최일 공간 요금제 → 수수료 등급), staging.map_revenue_fee_rate (등급별 수수료율)
+-- 소비: staging.dim_event·int_ranker_train_pair, marts.lst_event_daily·lst_venue_daily·agg_summary_monthly·agg_revenue_daily·agg_member_subscription_daily·lst_venue_snapshot,
 --       ops.reconciliation
 -- 검사: R5·R6·I4·C9·C14
 --
@@ -49,7 +49,7 @@ CREATE OR REPLACE TABLE staging.fct_order (
 )
 PARTITION BY applied_date
 CLUSTER BY kind, event_id
-OPTIONS(description='주문 원장 정리. 1행 = 주문 1건(티켓 신청 또는 구독 결제). 키 order_id. 원천 raw.db_applications·db_payments·db_events + staging.int_contract_day·map_fee_rate(수수료)')
+OPTIONS(description='주문 원장 정리. 1행 = 주문 1건(티켓 신청 또는 구독 결제). 키 order_id. 원천 raw.db_applications·db_payments·db_events + staging.int_venue_contract_day·map_revenue_fee_rate(수수료)')
 AS
 WITH ticket_pay AS (
   SELECT order_id, amount, discount_amount, subscription_id, paid_at, status, method
@@ -58,7 +58,7 @@ WITH ticket_pay AS (
 ),
 venue_plan AS (
   SELECT venue_id, kst_date, plan
-  FROM staging.int_contract_day
+  FROM staging.int_venue_contract_day
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 ev AS (
@@ -110,7 +110,7 @@ SELECT
   t.*,
   IF(t.is_paid AND t.refund_amount = 0, CAST(ROUND(t.list_amount * r.rate) AS INT64), 0) AS fee_amount
 FROM ticket AS t
-LEFT JOIN staging.map_fee_rate AS r USING (fee_tier)
+LEFT JOIN staging.map_revenue_fee_rate AS r USING (fee_tier)
 UNION ALL
 SELECT
   DATE(p.paid_at, 'Asia/Seoul') AS applied_date,

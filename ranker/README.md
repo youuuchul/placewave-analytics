@@ -15,7 +15,7 @@ Placewave 검색의 새 랭킹(v2)을 이루는 두 부분, **검색어 해석**
 
 ## 2. 학습 데이터
 
-`staging.ml_ranker_pairs` (SQL `bigquery/sql/08_ml_ranker_pairs.sql`)
+`staging.int_ranker_train_pair` (SQL `bigquery/sql/08_int_ranker_train_pair.sql`)
 
 | 항목 | 값 |
 |---|---|
@@ -85,10 +85,10 @@ macOS 는 LightGBM 이 OpenMP 를 쓰므로 한 번 `brew install libomp`.
 
 파이프라인 안의 순서(`bigquery/load_all.sh`):
 
-1. 6단계 `staging.ml_ranker_pairs` 생성
+1. 6단계 `staging.int_ranker_train_pair` 생성
 2. `ranker/train.py` → `data/model/ml_query_parse.csv` · `ml_ranker_scores.csv` · `ml_ranker_features.csv`, `ranker/artifacts/`
 3. 1단계 `raw.ml_query_parse` · `ml_ranker_scores` · `ml_ranker_features` 적재
-4. 7단계 `marts.ranker_eval` · `ranker_query_eval` · `ranker_feature`
+4. 7단계 `marts.ml_ranker_pair_eval` · `ml_ranker_query_eval` · `ml_ranker_feature`
 5. 8단계 검사 C22(채점 = 해석된 학습 쌍) · C23(평가 마트 = 학습 쌍) · I10(산출 버전 하나 · 중요도 합 1 · 검색 로그 검색어 전부 해석) · I11(새 해석 의도 = 검색 로그 의도 분류)
 
 라벨이 바뀌어 학습 쌍이 달라졌는데 다시 학습하지 않으면 C22·C23 이 실패해 파이프라인이 멈춘다. `train.py` 도 해석 결과가 검색 로그의 의도 분류와 하나라도 다르면 중단한다(2,139개 검색어 일치).

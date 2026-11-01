@@ -3,9 +3,9 @@
     "**단위.** 사람 = `person_id`(회원이면 `member_id`, 아니면 기기 `client_id`). 기기 행 수를 사람 수로 쓰지 않는다. 세션 = (`client_id`, `session_id`). 건 = 원장 행(`order_id`·`contract_id`·`subscription_id`). 공간 = `venue_id`.",
     "**방문.** 자동 로드 세션(체류 0ms·화면 1개 이하·2초 이내)은 방문이 아니다. 모든 마트의 `sessions` 는 자동 로드를 뺀 방문 세션이고, 자동 로드는 `auto_load_sessions` 로 따로 둔다.",
     "**날짜.** 모든 날짜는 KST. 세션과 그 안의 행동은 세션 시작일에 속한다. 원장 지표는 신청일(`applied_date`)·결제일(`paid_at`)·계약일 기준.",
-    "**세그먼트.** `channel1`(첫 유입 paid/non_paid)·`device_platform`(첫 방문 기기 ios/android/web)·`member_seg`(member/guest) 는 사람당 1개라 조합 합이 전체다. `member_seg` 는 일·시간 마트에서 그날 0시 기준이며 가입 당일은 `guest` 다. 예외: `daily_channel` 의 `channel1~3` 은 세션 라스트클릭 채널이다.",
-    "**사람 수 합산.** 사람 열은 같은 날(주·월) 안에서 세그먼트끼리만 더할 수 있다. 여러 날을 더하면 같은 사람이 중복된다. 화면의 기간 고유 사람 수는 `person_day` 비트로 다시 세고, 주·월 고유는 `weekly_activity`·`monthly_summary` 를 쓴다.",
-    "**로그 vs 원장.** 결제·신청·취소의 건수·금액은 원장이 기준이다(`daily_event`·`daily_venue`·`daily_revenue`·`monthly_summary`). `daily_metrics`·`hourly_metrics`·`daily_channel`·`daily_ad` 의 `applies`·`pay_count`·`pay_amount`·`cancels` 는 로그 이벤트 기준이며 원장과의 일치는 검사 C1·C2·C9 가 확인한다.",
+    "**세그먼트.** `channel1`(첫 유입 paid/non_paid)·`device_platform`(첫 방문 기기 ios/android/web)·`member_seg`(member/guest) 는 사람당 1개라 조합 합이 전체다. `member_seg` 는 일·시간 마트에서 그날 0시 기준이며 가입 당일은 `guest` 다. 예외: `agg_traffic_channel_daily` 의 `channel1~3` 은 세션 라스트클릭 채널이다.",
+    "**사람 수 합산.** 사람 열은 같은 날(주·월) 안에서 세그먼트끼리만 더할 수 있다. 여러 날을 더하면 같은 사람이 중복된다. 화면의 기간 고유 사람 수는 `agg_traffic_person_daily` 비트로 다시 세고, 주·월 고유는 `agg_traffic_weekly`·`agg_summary_monthly` 를 쓴다.",
+    "**로그 vs 원장.** 결제·신청·취소의 건수·금액은 원장이 기준이다(`lst_event_daily`·`lst_venue_daily`·`agg_revenue_daily`·`agg_summary_monthly`). `agg_traffic_daily`·`agg_traffic_hourly`·`agg_traffic_channel_daily`·`agg_ads_campaign_daily` 의 `applies`·`pay_count`·`pay_amount`·`cancels` 는 로그 이벤트 기준이며 원장과의 일치는 검사 C1·C2·C9 가 확인한다.",
     "**매출 세 갈래.** 플랫폼 매출 = 거래 수수료(티켓 정가 × 공간 등급별 율: 비파트너 10%·베이직 5%·프로 3%) + 멤버십(소비자 월 9,900원) + 파트너 플랜(공간 월 49,000·149,000원). 거래액(GMV)·티켓 결제액은 규모 지표이고 매출이 아니다. 멤버 할인 15%는 플랫폼 부담이라 수수료는 정가 기준으로 계산하고 할인은 멤버십 비용으로 본다. 매출은 세그먼트 축이 없으므로 세그먼트 필터를 걸면 매출 타일·카드는 화면에서 빠진다.",
     "**비율.** 마트는 분자·분모 열만 두고 화면이 필터 적용 후 각각 합산한 뒤 나눈다. 비율의 증감은 %p, 건수·금액의 증감은 %."
   ],
@@ -57,12 +57,12 @@
   ],
   "notes": {
     "explore": [
-      "`weekly_path` 는 세션 안 `screen_view` 를 시각 순으로 앞 5개만 쓴다. 같은 화면이 연달아 나와도 그대로 센다. 기간 전체 기준 상위 12개 화면 밖은 `(기타)` 로 접는다. 단계 n 의 세션 합 = 화면을 n개 이상 본 세션 수이고, `step = 1` 합은 그 주 방문 세션 수와 같다(검사 C7)."
+      "`agg_funnel_path_weekly` 는 세션 안 `screen_view` 를 시각 순으로 앞 5개만 쓴다. 같은 화면이 연달아 나와도 그대로 센다. 기간 전체 기준 상위 12개 화면 밖은 `(기타)` 로 접는다. 단계 n 의 세션 합 = 화면을 n개 이상 본 세션 수이고, `step = 1` 합은 그 주 방문 세션 수와 같다(검사 C7)."
     ],
     "convert": [
-      "`funnel_daily` 의 단계는 누적 조건이다. 방문 → +행사 상세 → +로그인 상태(회원 ID 가 실린 방문 세션, 그날 가입 포함) → +신청 화면 → +결제. 같은 날 안에서 판정하며 뒤 단계는 앞 단계보다 클 수 없다.",
-      "오디언스(C09)는 사람 × 주로 판정하며 서로 겹친다. 오디언스끼리 더하지 않는다. `new` + `returning` 의 `landing` 합은 `weekly_activity.wau` 와 같다(검사 C6).",
-      "| 오디언스 | 조건 |\n|---|---|\n| `new` 신규 | 그 주가 첫 방문 주 (`weekly_activity.new_persons` 와 같은 판정) |\n| `returning` 재방문 | 그 주 이전에 첫 방문 |\n| `paid_inflow` 광고 유입 | 그 주 방문 세션 중 세션 라스트클릭 `channel1 = 'paid'` 1개 이상 |\n| `past_payer` 결제 경험 | 그 주 시작 전 결제 1회 이상 (로그 결제 이벤트) |\n| `apply_no_pay` 신청 후 미결제 | 그 주 시작 전 신청 1회 이상, 그 주 시작 전 결제 0회 |\n| `explorer_only` 탐색만 | 그 주 행사 상세 조회 있음, 신청 화면 조회 없음 |"
+      "`agg_funnel_daily` 의 단계는 누적 조건이다. 방문 → +행사 상세 → +로그인 상태(회원 ID 가 실린 방문 세션, 그날 가입 포함) → +신청 화면 → +결제. 같은 날 안에서 판정하며 뒤 단계는 앞 단계보다 클 수 없다.",
+      "오디언스(C09)는 사람 × 주로 판정하며 서로 겹친다. 오디언스끼리 더하지 않는다. `new` + `returning` 의 `landing` 합은 `agg_traffic_weekly.wau` 와 같다(검사 C6).",
+      "| 오디언스 | 조건 |\n|---|---|\n| `new` 신규 | 그 주가 첫 방문 주 (`agg_traffic_weekly.new_persons` 와 같은 판정) |\n| `returning` 재방문 | 그 주 이전에 첫 방문 |\n| `paid_inflow` 광고 유입 | 그 주 방문 세션 중 세션 라스트클릭 `channel1 = 'paid'` 1개 이상 |\n| `past_payer` 결제 경험 | 그 주 시작 전 결제 1회 이상 (로그 결제 이벤트) |\n| `apply_no_pay` 신청 후 미결제 | 그 주 시작 전 신청 1회 이상, 그 주 시작 전 결제 0회 |\n| `explorer_only` 탐색만 | 그 주 행사 상세 조회 있음, 신청 화면 조회 없음 |"
     ],
     "retention": [
       "코호트 = 첫 방문일이 속한 주(월요일 시작)·달. 검사 R1(W1 15~30%)·R2(W4 8~18%)는 관측이 끝난 코호트 전체 합으로 본다.",
@@ -74,20 +74,20 @@
       "매출 마트는 세그먼트 축이 없다. 개요 탭에서 세그먼트 필터를 걸면 플랫폼 매출·활성 구독자 타일과 매출 구성 카드는 빠진다."
     ],
     "subscription": [
-      "구독은 회원만 가능하며 2025-12-01 출시. `person_day` 의 비트 32768 `subscribed` 가 그날 구독 활성 여부다. 구독자 vs 비구독 회원 비교는 member 코드인 날만 센다(한 사람이 기간 중 구독을 시작하면 양쪽에 모두 나타난다).",
+      "구독은 회원만 가능하며 2025-12-01 출시. `agg_traffic_person_daily` 의 비트 32768 `subscribed` 가 그날 구독 활성 여부다. 구독자 vs 비구독 회원 비교는 member 코드인 날만 센다(한 사람이 기간 중 구독을 시작하면 양쪽에 모두 나타난다).",
       "구독 LTV 는 추정치다. 기간 ARPU(멤버십 매출 ÷ 구독자·월)에서 1인·월 멤버 할인을 빼고 기간 구독 월 해지율로 나눈다. 구독자·월 = Σ 일별 활성 구독자 ÷ 30. 해지가 0이면 비운다.",
       "구독 코호트는 시작 월 × 경과 월이며, 경과 월의 말일이 기간 끝일 이하인 칸만 그린다."
     ],
     "venue": [
-      "`daily_venue_registry` 의 `*_total`·`mrr_*` 은 그날 값이라 기간으로 더하지 않고 기간 마지막 날 값을 쓴다. `new_*`·`churned_*` 만 기간 합.",
-      "`venue_registry` 는 기준일(`as_of_date`) 스냅샷이다. 파트너 판정은 `is_partner` 로만 한다. 활성 계약이 없는 공간도 `plan`·계약일 열에 가장 최근 계약 값이 남는다. `status = closed` 공간은 지도·파트너 공간 표에서 뺀다. 상권별 표의 등록 수는 등록 공간 타일(`registered_total`, 폐업 포함 누적)과 맞추려고 폐업 공간을 포함한다.",
-      "`daily_venue_registry` 의 축은 상권(`region`) 하나라 공간 탭 스코어보드·추이는 상권 선택만 받는다. 장르·파트너 여부는 기준일 스냅샷 `venue_registry` 를 쓰는 지도 카드 안에서만 고른다.",
-      "계약 월 지표(P10~P14·P16)는 `monthly_contract` 의 끝난 달(말일 ≤ 기준일)만 쓴다. 기간과 겹치는 끝난 달의 분자·분모를 각각 더해 나눈 월 평균이고, 겹치는 달이 없으면 기간 끝 이전의 마지막 끝난 달 하나를 쓴다. 월초 = 그 달 1일 직전 날의 활성 계약, 업·다운그레이드 MRR 은 변경 전 플랜 행에 귀속한다. `monthly_contract` 는 상권 축이 없어 상권을 고르면 계약 월 구획이 빠진다."
+      "`agg_venue_district_daily` 의 `*_total`·`mrr_*` 은 그날 값이라 기간으로 더하지 않고 기간 마지막 날 값을 쓴다. `new_*`·`churned_*` 만 기간 합.",
+      "`lst_venue_snapshot` 는 기준일(`as_of_date`) 스냅샷이다. 파트너 판정은 `is_partner` 로만 한다. 활성 계약이 없는 공간도 `plan`·계약일 열에 가장 최근 계약 값이 남는다. `status = closed` 공간은 지도·파트너 공간 표에서 뺀다. 상권별 표의 등록 수는 등록 공간 타일(`registered_total`, 폐업 포함 누적)과 맞추려고 폐업 공간을 포함한다.",
+      "`agg_venue_district_daily` 의 축은 상권(`region`) 하나라 공간 탭 스코어보드·추이는 상권 선택만 받는다. 장르·파트너 여부는 기준일 스냅샷 `lst_venue_snapshot` 를 쓰는 지도 카드 안에서만 고른다.",
+      "계약 월 지표(P10~P14·P16)는 `agg_venue_contract_monthly` 의 끝난 달(말일 ≤ 기준일)만 쓴다. 기간과 겹치는 끝난 달의 분자·분모를 각각 더해 나눈 월 평균이고, 겹치는 달이 없으면 기간 끝 이전의 마지막 끝난 달 하나를 쓴다. 월초 = 그 달 1일 직전 날의 활성 계약, 업·다운그레이드 MRR 은 변경 전 플랜 행에 귀속한다. `agg_venue_contract_monthly` 는 상권 축이 없어 상권을 고르면 계약 월 구획이 빠진다."
     ],
     "acquisition": [
-      "유입 분류는 세션 라스트클릭이다(`daily_channel.channel1~3`). 다른 마트의 세그먼트 `channel1` 은 사람의 첫 유입이다.",
+      "유입 분류는 세션 라스트클릭이다(`agg_traffic_channel_daily.channel1~3`). 다른 마트의 세그먼트 `channel1` 은 사람의 첫 유입이다.",
       "광고 귀속은 광고 세션 안에서 일어난 가입·결제만 센다. 이후 다른 채널로 돌아와 전환한 경우는 포함하지 않으므로 CAC 는 보수적(높게), ROAS 는 낮게 나온다.",
-      "채널 규칙(`channel1` paid/non_paid, `channel2` 유입 유형, `channel3` 소스)의 원본은 `bigquery/sql/01_map_channel.sql` 하나다."
+      "채널 규칙(`channel1` paid/non_paid, `channel2` 유입 유형, `channel3` 소스)의 원본은 `bigquery/sql/01_map_traffic_channel.sql` 하나다."
     ],
     "search": [
       "검색 지표는 검색 서버의 요청 로그(`raw.search_log`)와 클릭 로그(`raw.search_click_log`)로 잰다. 클릭은 요청 ID 로, 세션은 요청에 실린 ga_session_id 로 붙인다. 모든 검색 비율의 기준은 서버 요청이다.",
@@ -344,7 +344,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_metrics.pay_count"
+        "agg_traffic_daily.pay_count"
       ],
       "why": "거래의 양"
     },
@@ -358,7 +358,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "daily_metrics.new_persons"
+        "agg_traffic_daily.new_persons"
       ],
       "why": "새로 들어오는 사람의 흐름"
     },
@@ -372,7 +372,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "weekly_activity.wau"
+        "agg_traffic_weekly.wau"
       ],
       "why": "주 단위 활성 규모"
     },
@@ -386,7 +386,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "monthly_summary.persons"
+        "agg_summary_monthly.persons"
       ],
       "why": "월 단위 활성 규모"
     },
@@ -400,8 +400,8 @@
       "unit": "사람",
       "denominator": "WAU",
       "mart_columns": [
-        "weekly_activity.returning_persons",
-        "weekly_activity.wau"
+        "agg_traffic_weekly.returning_persons",
+        "agg_traffic_weekly.wau"
       ],
       "why": "신규 유입 없이도 남는 사용자층의 두께"
     },
@@ -415,8 +415,8 @@
       "unit": "사람",
       "denominator": "WAU",
       "mart_columns": [
-        "weekly_activity.two_plus_days",
-        "weekly_activity.wau"
+        "agg_traffic_weekly.two_plus_days",
+        "agg_traffic_weekly.wau"
       ],
       "why": "습관 형성 정도"
     },
@@ -426,12 +426,12 @@
       "tab": "overview",
       "group": "visit",
       "definition": "기간·세그먼트 안에 방문한 고유 사람",
-      "formula": "person_day 에서 visited 비트를 가진 고유 pk 수 (키가 없으면 Σ persons)",
+      "formula": "agg_traffic_person_daily 에서 visited 비트를 가진 고유 pk 수 (키가 없으면 Σ persons)",
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "person_day.flags(visited)",
-        "daily_metrics.persons"
+        "agg_traffic_person_daily.flags(visited)",
+        "agg_traffic_daily.persons"
       ],
       "why": "기간 규모의 기본 지표. 일 방문자를 더한 값(사람 × 일)과 다르다"
     },
@@ -445,7 +445,7 @@
       "unit": "세션",
       "denominator": "요일별 일수",
       "mart_columns": [
-        "hourly_metrics.sessions"
+        "agg_traffic_hourly.sessions"
       ],
       "why": "운영·푸시 시간대 결정"
     },
@@ -455,12 +455,12 @@
       "tab": "members",
       "group": "visit",
       "definition": "member_seg = member 인 날 방문한 고유 사람",
-      "formula": "person_day 에서 member 코드 ∧ visited 고유 pk",
+      "formula": "agg_traffic_person_daily 에서 member 코드 ∧ visited 고유 pk",
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "person_day.flags(visited)",
-        "person_day.m"
+        "agg_traffic_person_daily.flags(visited)",
+        "agg_traffic_person_daily.m"
       ],
       "why": "로그인 상태로 돌아오는 핵심 사용자 규모"
     },
@@ -474,8 +474,8 @@
       "unit": "사람",
       "denominator": "방문자(기간 고유)",
       "mart_columns": [
-        "person_day.flags(visited)",
-        "person_day.m"
+        "agg_traffic_person_daily.flags(visited)",
+        "agg_traffic_person_daily.m"
       ],
       "why": "비회원 트래픽 의존도"
     },
@@ -489,7 +489,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "weekly_activity.new_persons"
+        "agg_traffic_weekly.new_persons"
       ],
       "why": "주간 유입"
     },
@@ -503,7 +503,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "weekly_activity.returning_persons"
+        "agg_traffic_weekly.returning_persons"
       ],
       "why": "주간 유지"
     },
@@ -517,8 +517,8 @@
       "unit": "사람",
       "denominator": "방문자(기간 고유)",
       "mart_columns": [
-        "person_day.flags(explored)",
-        "daily_metrics.explorers"
+        "agg_traffic_person_daily.flags(explored)",
+        "agg_traffic_daily.explorers"
       ],
       "why": "탐색 기능이 쓰이는 정도"
     },
@@ -532,7 +532,7 @@
       "unit": "사람(일 합)",
       "denominator": "—",
       "mart_columns": [
-        "daily_event.detail_viewers"
+        "lst_event_daily.detail_viewers"
       ],
       "why": "행사별 관심도 순위"
     },
@@ -546,7 +546,7 @@
       "unit": "사람(일 합)",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue.detail_viewers"
+        "lst_venue_daily.detail_viewers"
       ],
       "why": "공간별 관심도 순위"
     },
@@ -560,7 +560,7 @@
       "unit": "세션",
       "denominator": "그 단계 출발 화면의 세션",
       "mart_columns": [
-        "weekly_path.sessions"
+        "agg_funnel_path_weekly.sessions"
       ],
       "why": "사람들이 실제로 움직이는 길"
     },
@@ -574,7 +574,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_event.event_id"
+        "lst_event_daily.event_id"
       ],
       "why": "노출된 행사 폭"
     },
@@ -588,7 +588,7 @@
       "unit": "곳",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue.venue_id"
+        "lst_venue_daily.venue_id"
       ],
       "why": "노출된 공간 폭"
     },
@@ -602,8 +602,8 @@
       "unit": "사람",
       "denominator": "신규 방문자",
       "mart_columns": [
-        "daily_metrics.signups",
-        "daily_metrics.new_persons"
+        "agg_traffic_daily.signups",
+        "agg_traffic_daily.new_persons"
       ],
       "why": "첫 방문을 회원으로 바꾸는 힘"
     },
@@ -617,8 +617,8 @@
       "unit": "건",
       "denominator": "신청",
       "mart_columns": [
-        "daily_metrics.cancels",
-        "daily_metrics.applies"
+        "agg_traffic_daily.cancels",
+        "agg_traffic_daily.applies"
       ],
       "why": "노쇼·환불 위험",
       "direction": "down"
@@ -633,7 +633,7 @@
       "unit": "명",
       "denominator": "—",
       "mart_columns": [
-        "person_day.flags(paid)"
+        "agg_traffic_person_daily.flags(paid)"
       ],
       "why": "결제 건수가 소수의 반복 구매로 늘었는지, 결제하는 사람이 늘었는지 가른다"
     },
@@ -647,8 +647,8 @@
       "unit": "원",
       "denominator": "결제한 사람(기간 고유)",
       "mart_columns": [
-        "daily_metrics.pay_amount",
-        "person_day.flags(paid)"
+        "agg_traffic_daily.pay_amount",
+        "agg_traffic_person_daily.flags(paid)"
       ],
       "why": "사람당 지출 크기"
     },
@@ -658,12 +658,12 @@
       "tab": "funnel",
       "group": "convert",
       "definition": "랜딩 → 행사 상세 → 로그인·가입 → 신청 화면 → 결제, 같은 날 누적 조건",
-      "formula": "단계별 고유 사람 (person_day 비트 AND)",
+      "formula": "단계별 고유 사람 (agg_traffic_person_daily 비트 AND)",
       "unit": "사람",
       "denominator": "이전 단계",
       "mart_columns": [
-        "funnel_daily.persons",
-        "person_day.flags"
+        "agg_funnel_daily.persons",
+        "agg_traffic_person_daily.flags"
       ],
       "why": "퍼널 탭의 뼈대"
     },
@@ -677,7 +677,7 @@
       "unit": "사람 × 주",
       "denominator": "그 오디언스의 랜딩",
       "mart_columns": [
-        "weekly_audience_funnel.persons"
+        "agg_funnel_audience_weekly.persons"
       ],
       "why": "누구에게 어느 단계가 막히는가"
     },
@@ -691,7 +691,7 @@
       "unit": "명",
       "denominator": "—",
       "mart_columns": [
-        "daily_metrics.signups"
+        "agg_traffic_daily.signups"
       ],
       "why": "회원 기반 성장"
     },
@@ -705,7 +705,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_metrics.applies"
+        "agg_traffic_daily.applies"
       ],
       "why": "수요의 양"
     },
@@ -719,7 +719,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_metrics.pay_amount"
+        "agg_traffic_daily.pay_amount"
       ],
       "why": "세그먼트로 쪼갤 수 있는 결제 규모. 원장과의 합계 비교는 검사 C9"
     },
@@ -733,7 +733,7 @@
       "unit": "사람",
       "denominator": "이전 단계",
       "mart_columns": [
-        "person_day.flags"
+        "agg_traffic_person_daily.flags"
       ],
       "why": "행사 화면 이후 결제까지의 이탈"
     },
@@ -747,8 +747,8 @@
       "unit": "사람",
       "denominator": "랜딩(방문자)",
       "mart_columns": [
-        "person_day.flags",
-        "funnel_daily.persons"
+        "agg_traffic_person_daily.flags",
+        "agg_funnel_daily.persons"
       ],
       "why": "퍼널 전체 효율 한 숫자"
     },
@@ -762,7 +762,7 @@
       "unit": "%p",
       "denominator": "랜딩",
       "mart_columns": [
-        "person_day.flags"
+        "agg_traffic_person_daily.flags"
       ],
       "why": "개선 우선순위",
       "direction": "down"
@@ -777,7 +777,7 @@
       "unit": "%p",
       "denominator": "이전 단계",
       "mart_columns": [
-        "person_day.flags"
+        "agg_traffic_person_daily.flags"
       ],
       "why": "배포·캠페인 영향 감지"
     },
@@ -791,7 +791,7 @@
       "unit": "사람",
       "denominator": "그 세그먼트의 랜딩",
       "mart_columns": [
-        "person_day.flags"
+        "agg_traffic_person_daily.flags"
       ],
       "why": "어느 집단이 어디서 막히는가"
     },
@@ -805,9 +805,9 @@
       "unit": "건 ÷ 사람(일 합)",
       "denominator": "상세 조회 사람(일 합)",
       "mart_columns": [
-        "daily_event.applies",
-        "daily_event.detail_viewers",
-        "daily_venue.applies"
+        "lst_event_daily.applies",
+        "lst_event_daily.detail_viewers",
+        "lst_venue_daily.applies"
       ],
       "why": "대상별 전환 효율"
     },
@@ -821,7 +821,7 @@
       "unit": "명",
       "denominator": "—",
       "mart_columns": [
-        "daily_metrics.signups"
+        "agg_traffic_daily.signups"
       ],
       "why": "회원 기반의 크기"
     },
@@ -831,14 +831,14 @@
       "tab": "events",
       "group": "convert",
       "definition": "기간(월) 안에 신청한 건 중 지금까지 취소된 건(신청일 기준 코호트). 최근 신청분은 취소될 시간이 짧아 낮게 나온다",
-      "formula": "Σ cancels ÷ Σ applies (daily_event·monthly_summary, 신청일 기준 원장)",
+      "formula": "Σ cancels ÷ Σ applies (lst_event_daily·agg_summary_monthly, 신청일 기준 원장)",
       "unit": "건",
       "denominator": "기간 신청(원장)",
       "mart_columns": [
-        "daily_event.cancels",
-        "daily_event.applies",
-        "monthly_summary.cancels",
-        "monthly_summary.applies"
+        "lst_event_daily.cancels",
+        "lst_event_daily.applies",
+        "agg_summary_monthly.cancels",
+        "agg_summary_monthly.applies"
       ],
       "why": "행사·가격대별 취소 위험 비교. 흐름 보기 취소율(C06, 취소일 기준)과 분자 기준이 다르다",
       "direction": "down"
@@ -853,8 +853,8 @@
       "unit": "사람",
       "denominator": "코호트 크기",
       "mart_columns": [
-        "weekly_cohort.retained",
-        "weekly_cohort.cohort_size"
+        "coh_traffic_weekly.retained",
+        "coh_traffic_weekly.cohort_size"
       ],
       "why": "제품이 다시 부르는 힘"
     },
@@ -868,7 +868,7 @@
       "unit": "사람",
       "denominator": "코호트 크기",
       "mart_columns": [
-        "monthly_summary.w1_retention"
+        "agg_summary_monthly.w1_retention"
       ],
       "why": "월 브리핑용 리텐션"
     },
@@ -882,8 +882,8 @@
       "unit": "사람",
       "denominator": "코호트 크기",
       "mart_columns": [
-        "monthly_cohort.retained",
-        "monthly_cohort.cohort_size"
+        "coh_traffic_monthly.retained",
+        "coh_traffic_monthly.cohort_size"
       ],
       "why": "장기 유지"
     },
@@ -897,8 +897,8 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.kind"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.kind"
       ],
       "why": "플랫폼이 실제로 가져가는 돈의 한 숫자",
       "axis": "platform"
@@ -913,8 +913,8 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.paid_amount",
-        "daily_revenue.kind"
+        "agg_revenue_daily.paid_amount",
+        "agg_revenue_daily.kind"
       ],
       "why": "정산 규모. 거래액과의 차이가 멤버 할인",
       "axis": "marketplace"
@@ -929,8 +929,8 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.kind"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.kind"
       ],
       "why": "수익 3축 중 멤버십의 반복 매출",
       "axis": "subscription"
@@ -945,8 +945,8 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.kind"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.kind"
       ],
       "why": "거래액과 무관하게 발생하는 공급 측 반복 매출",
       "axis": "b2b"
@@ -961,8 +961,8 @@
       "unit": "원",
       "denominator": "플랫폼 매출",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.kind"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.kind"
       ],
       "why": "매출이 한 갈래에 쏠리는지",
       "axis": "platform"
@@ -977,9 +977,9 @@
       "unit": "원",
       "denominator": "환불 제외 티켓 결제 건수",
       "mart_columns": [
-        "daily_revenue.gmv_amount",
-        "daily_revenue.pay_count",
-        "daily_revenue.refund_count"
+        "agg_revenue_daily.gmv_amount",
+        "agg_revenue_daily.pay_count",
+        "agg_revenue_daily.refund_count"
       ],
       "why": "가격대·상품 구성 변화",
       "axis": "marketplace"
@@ -994,7 +994,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.discount_amount"
+        "agg_revenue_daily.discount_amount"
       ],
       "why": "멤버십 혜택의 비용. 멤버십 순기여 = 멤버십 매출 − 할인액",
       "axis": "subscription"
@@ -1009,8 +1009,8 @@
       "unit": "원",
       "denominator": "거래액",
       "mart_columns": [
-        "daily_revenue.fee_tier",
-        "daily_revenue.gmv_amount"
+        "agg_revenue_daily.fee_tier",
+        "agg_revenue_daily.gmv_amount"
       ],
       "why": "파트너 플랜이 거래를 끌어오는가",
       "axis": "marketplace"
@@ -1025,7 +1025,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.gmv_amount"
+        "agg_revenue_daily.gmv_amount"
       ],
       "why": "수수료의 기반이 되는 마켓플레이스 규모",
       "axis": "marketplace"
@@ -1040,8 +1040,8 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.fee_tier"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.fee_tier"
       ],
       "why": "수익 3축 중 거래 수수료",
       "axis": "marketplace"
@@ -1056,8 +1056,8 @@
       "unit": "%",
       "denominator": "거래액",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.gmv_amount"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.gmv_amount"
       ],
       "why": "등급 구성 변화의 결과. 건강 기준 5~7%",
       "axis": "marketplace"
@@ -1072,9 +1072,9 @@
       "unit": "%",
       "denominator": "티켓 결제 건수",
       "mart_columns": [
-        "daily_revenue.refund_count",
-        "daily_revenue.pay_count",
-        "daily_revenue.refund_amount"
+        "agg_revenue_daily.refund_count",
+        "agg_revenue_daily.pay_count",
+        "agg_revenue_daily.refund_amount"
       ],
       "why": "거래 품질. 건강 기준 10% 안쪽",
       "axis": "marketplace",
@@ -1090,7 +1090,7 @@
       "unit": "명",
       "denominator": "—",
       "mart_columns": [
-        "daily_subscription.active_subscribers"
+        "agg_member_subscription_daily.active_subscribers"
       ],
       "why": "반복 매출의 기반",
       "axis": "subscription"
@@ -1105,7 +1105,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_subscription.new_subscribers"
+        "agg_member_subscription_daily.new_subscribers"
       ],
       "why": "구독 획득",
       "axis": "subscription"
@@ -1120,7 +1120,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_subscription.churned_subscribers"
+        "agg_member_subscription_daily.churned_subscribers"
       ],
       "why": "구독 이탈",
       "axis": "subscription",
@@ -1136,7 +1136,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_subscription.mrr"
+        "agg_member_subscription_daily.mrr"
       ],
       "why": "월 반복 매출 규모",
       "axis": "subscription"
@@ -1151,8 +1151,8 @@
       "unit": "%",
       "denominator": "구독자·월",
       "mart_columns": [
-        "daily_subscription.churned_subscribers",
-        "daily_subscription.active_subscribers"
+        "agg_member_subscription_daily.churned_subscribers",
+        "agg_member_subscription_daily.active_subscribers"
       ],
       "why": "멤버십 유지력. 건강 기준 월 6% 안쪽",
       "axis": "subscription",
@@ -1168,8 +1168,8 @@
       "unit": "사람",
       "denominator": "구독 중 방문한 회원",
       "mart_columns": [
-        "person_day.flags(subscribed)",
-        "person_day.flags(paid)"
+        "agg_traffic_person_daily.flags(subscribed)",
+        "agg_traffic_person_daily.flags(paid)"
       ],
       "why": "구독이 결제를 늘리는가",
       "axis": "subscription"
@@ -1184,7 +1184,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_subscription.subscriber_ticket_amount"
+        "agg_member_subscription_daily.subscriber_ticket_amount"
       ],
       "why": "구독자의 거래 기여",
       "axis": "subscription"
@@ -1199,10 +1199,10 @@
       "unit": "원",
       "denominator": "구독 월 해지율",
       "mart_columns": [
-        "daily_revenue.net_amount(membership)",
-        "daily_subscription.active_subscribers",
-        "daily_subscription.discount_amount",
-        "daily_subscription.churned_subscribers"
+        "agg_revenue_daily.net_amount(membership)",
+        "agg_member_subscription_daily.active_subscribers",
+        "agg_member_subscription_daily.discount_amount",
+        "agg_member_subscription_daily.churned_subscribers"
       ],
       "why": "할인을 뺀 멤버십의 장기 가치. 획득 비용의 상한이 된다",
       "axis": "subscription"
@@ -1217,8 +1217,8 @@
       "unit": "%",
       "denominator": "코호트 크기",
       "mart_columns": [
-        "subscription_cohort.retained",
-        "subscription_cohort.cohort_size"
+        "coh_member_subscription_monthly.retained",
+        "coh_member_subscription_monthly.cohort_size"
       ],
       "why": "해지가 초기에 몰리는지, 시작 시기별로 다른지",
       "axis": "subscription"
@@ -1233,8 +1233,8 @@
       "unit": "%",
       "denominator": "누적 회원",
       "mart_columns": [
-        "daily_subscription.active_subscribers",
-        "daily_metrics.signups"
+        "agg_member_subscription_daily.active_subscribers",
+        "agg_traffic_daily.signups"
       ],
       "why": "멤버십 침투율",
       "axis": "subscription"
@@ -1249,8 +1249,8 @@
       "unit": "%",
       "denominator": "멤버십 매출",
       "mart_columns": [
-        "daily_subscription.discount_amount",
-        "daily_revenue.net_amount(membership)"
+        "agg_member_subscription_daily.discount_amount",
+        "agg_revenue_daily.net_amount(membership)"
       ],
       "why": "혜택 비용이 멤버십 매출을 잠식하는지. 건강 기준 30% 이하",
       "axis": "subscription",
@@ -1266,7 +1266,7 @@
       "unit": "곳",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue_registry.registered_total"
+        "agg_venue_district_daily.registered_total"
       ],
       "why": "공급 측 목록의 크기"
     },
@@ -1280,7 +1280,7 @@
       "unit": "곳",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue_registry.partner_total"
+        "agg_venue_district_daily.partner_total"
       ],
       "why": "유료 계약 공급자 규모"
     },
@@ -1294,7 +1294,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue_registry.new_contracts"
+        "agg_venue_district_daily.new_contracts"
       ],
       "why": "영업 성과",
       "axis": "b2b"
@@ -1309,7 +1309,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue_registry.churned_contracts"
+        "agg_venue_district_daily.churned_contracts"
       ],
       "why": "파트너 유지",
       "axis": "b2b",
@@ -1325,8 +1325,8 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_venue_registry.mrr_basic",
-        "daily_venue_registry.mrr_pro"
+        "agg_venue_district_daily.mrr_basic",
+        "agg_venue_district_daily.mrr_pro"
       ],
       "why": "공급 측 반복 매출 규모",
       "axis": "b2b"
@@ -1341,8 +1341,8 @@
       "unit": "곳",
       "denominator": "등록 공간",
       "mart_columns": [
-        "daily_venue_registry.partner_total",
-        "daily_venue_registry.registered_total"
+        "agg_venue_district_daily.partner_total",
+        "agg_venue_district_daily.registered_total"
       ],
       "why": "등록 공간을 유료 플랜으로 바꾸는 비율"
     },
@@ -1356,7 +1356,7 @@
       "unit": "사람(일 합)",
       "denominator": "—",
       "mart_columns": [
-        "venue_registry.detail_viewers_28d"
+        "lst_venue_snapshot.detail_viewers_28d"
       ],
       "why": "공간별 수요의 크기. 지도 점 크기로 쓴다"
     },
@@ -1370,7 +1370,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "venue_registry.events_365d"
+        "lst_venue_snapshot.events_365d"
       ],
       "why": "파트너 활동량"
     },
@@ -1384,7 +1384,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "venue_registry.ticket_amount_365d"
+        "lst_venue_snapshot.ticket_amount_365d"
       ],
       "why": "공간별 거래 기여"
     },
@@ -1398,8 +1398,8 @@
       "unit": "원",
       "denominator": "월말 활성 계약",
       "mart_columns": [
-        "monthly_contract.mrr_eom",
-        "monthly_contract.contracts_eom"
+        "agg_venue_contract_monthly.mrr_eom",
+        "agg_venue_contract_monthly.contracts_eom"
       ],
       "why": "플랜 구성(베이직·프로) 변화",
       "axis": "b2b"
@@ -1414,8 +1414,8 @@
       "unit": "%",
       "denominator": "월초 활성 계약",
       "mart_columns": [
-        "monthly_contract.churned_contracts",
-        "monthly_contract.contracts_bom"
+        "agg_venue_contract_monthly.churned_contracts",
+        "agg_venue_contract_monthly.contracts_bom"
       ],
       "why": "파트너 유지. 건강 기준 월 2% 안쪽",
       "axis": "b2b",
@@ -1431,9 +1431,9 @@
       "unit": "%",
       "denominator": "월초 MRR",
       "mart_columns": [
-        "monthly_contract.mrr_churn",
-        "monthly_contract.mrr_contraction",
-        "monthly_contract.mrr_bom"
+        "agg_venue_contract_monthly.mrr_churn",
+        "agg_venue_contract_monthly.mrr_contraction",
+        "agg_venue_contract_monthly.mrr_bom"
       ],
       "why": "계약 수보다 금액 기준으로 본 이탈",
       "axis": "b2b",
@@ -1449,9 +1449,9 @@
       "unit": "%",
       "denominator": "월초 MRR",
       "mart_columns": [
-        "monthly_contract.mrr_bom",
-        "monthly_contract.mrr_churn",
-        "monthly_contract.mrr_contraction"
+        "agg_venue_contract_monthly.mrr_bom",
+        "agg_venue_contract_monthly.mrr_churn",
+        "agg_venue_contract_monthly.mrr_contraction"
       ],
       "why": "기존 파트너 매출의 방어력. 100% 가 상한",
       "axis": "b2b"
@@ -1466,9 +1466,9 @@
       "unit": "%",
       "denominator": "월초 MRR",
       "mart_columns": [
-        "monthly_contract.mrr_expansion",
-        "monthly_contract.upgrades",
-        "monthly_contract.downgrades"
+        "agg_venue_contract_monthly.mrr_expansion",
+        "agg_venue_contract_monthly.upgrades",
+        "agg_venue_contract_monthly.downgrades"
       ],
       "why": "기존 파트너만으로 매출이 느는가",
       "axis": "b2b"
@@ -1483,9 +1483,9 @@
       "unit": "%",
       "denominator": "코호트 크기 · 0개월 MRR",
       "mart_columns": [
-        "contract_cohort.retained",
-        "contract_cohort.cohort_size",
-        "contract_cohort.mrr_retained"
+        "coh_venue_contract_monthly.retained",
+        "coh_venue_contract_monthly.cohort_size",
+        "coh_venue_contract_monthly.mrr_retained"
       ],
       "why": "해지가 계약 초기에 몰리는지",
       "axis": "b2b"
@@ -1500,9 +1500,9 @@
       "unit": "%",
       "denominator": "파트너 거래액",
       "mart_columns": [
-        "daily_revenue.net_amount",
-        "daily_revenue.gmv_amount",
-        "daily_revenue.fee_tier"
+        "agg_revenue_daily.net_amount",
+        "agg_revenue_daily.gmv_amount",
+        "agg_revenue_daily.fee_tier"
       ],
       "why": "공급 측이 버틸 수 있는 가격인가. 건강 기준 15% 안쪽",
       "axis": "b2b",
@@ -1518,7 +1518,7 @@
       "unit": "세션",
       "denominator": "—",
       "mart_columns": [
-        "daily_channel.sessions"
+        "agg_traffic_channel_daily.sessions"
       ],
       "why": "유입 구성"
     },
@@ -1532,8 +1532,8 @@
       "unit": "세션",
       "denominator": "방문 세션",
       "mart_columns": [
-        "daily_channel.sessions",
-        "daily_channel.channel1"
+        "agg_traffic_channel_daily.sessions",
+        "agg_traffic_channel_daily.channel1"
       ],
       "why": "광고 의존도"
     },
@@ -1547,7 +1547,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "daily_channel.new_persons"
+        "agg_traffic_channel_daily.new_persons"
       ],
       "why": "새 사람을 데려오는 채널"
     },
@@ -1561,8 +1561,8 @@
       "unit": "건",
       "denominator": "노출",
       "mart_columns": [
-        "daily_ad.clicks",
-        "daily_ad.impressions"
+        "agg_ads_campaign_daily.clicks",
+        "agg_ads_campaign_daily.impressions"
       ],
       "why": "소재 반응"
     },
@@ -1576,8 +1576,8 @@
       "unit": "원",
       "denominator": "광고 세션 안 가입",
       "mart_columns": [
-        "daily_ad.spend",
-        "daily_ad.signups"
+        "agg_ads_campaign_daily.spend",
+        "agg_ads_campaign_daily.signups"
       ],
       "why": "회원 한 명을 사는 비용(보수적)"
     },
@@ -1591,8 +1591,8 @@
       "unit": "%",
       "denominator": "광고비",
       "mart_columns": [
-        "daily_ad.pay_amount",
-        "daily_ad.spend"
+        "agg_ads_campaign_daily.pay_amount",
+        "agg_ads_campaign_daily.spend"
       ],
       "why": "광고비 회수"
     },
@@ -1606,12 +1606,12 @@
       "unit": "원 · 건 · %",
       "denominator": "—",
       "mart_columns": [
-        "daily_ad.spend",
-        "daily_ad.impressions",
-        "daily_ad.clicks",
-        "daily_ad.sessions",
-        "daily_ad.signups",
-        "daily_ad.pay_amount"
+        "agg_ads_campaign_daily.spend",
+        "agg_ads_campaign_daily.impressions",
+        "agg_ads_campaign_daily.clicks",
+        "agg_ads_campaign_daily.sessions",
+        "agg_ads_campaign_daily.signups",
+        "agg_ads_campaign_daily.pay_amount"
       ],
       "why": "캠페인끼리 비용 효율을 같은 기간 기준으로 비교"
     },
@@ -1625,7 +1625,7 @@
       "unit": "원",
       "denominator": "—",
       "mart_columns": [
-        "daily_ad.spend"
+        "agg_ads_campaign_daily.spend"
       ],
       "why": "집행 규모"
     },
@@ -1639,8 +1639,8 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_ad.impressions",
-        "daily_ad.clicks"
+        "agg_ads_campaign_daily.impressions",
+        "agg_ads_campaign_daily.clicks"
       ],
       "why": "집행 도달"
     },
@@ -1654,7 +1654,7 @@
       "unit": "세션",
       "denominator": "클릭(클릭 대비 세션)",
       "mart_columns": [
-        "daily_ad.sessions"
+        "agg_ads_campaign_daily.sessions"
       ],
       "why": "클릭이 방문으로 이어지는 정도"
     },
@@ -1668,7 +1668,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "daily_ad.new_persons"
+        "agg_ads_campaign_daily.new_persons"
       ],
       "why": "광고가 데려온 새 사람"
     },
@@ -1682,7 +1682,7 @@
       "unit": "사람",
       "denominator": "—",
       "mart_columns": [
-        "person_day.flags(searched)"
+        "agg_traffic_person_daily.flags(searched)"
       ],
       "why": "검색 기능이 쓰이는 규모"
     },
@@ -1696,7 +1696,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "daily_search.searches"
+        "agg_search_daily.searches"
       ],
       "why": "검색 품질 지표의 분모"
     },
@@ -1710,8 +1710,8 @@
       "unit": "건",
       "denominator": "검색 수",
       "mart_columns": [
-        "daily_search.zero_result_searches",
-        "daily_search.searches"
+        "agg_search_daily.zero_result_searches",
+        "agg_search_daily.searches"
       ],
       "why": "검색이 아무것도 못 보여준 실패",
       "direction": "down"
@@ -1726,8 +1726,8 @@
       "unit": "건",
       "denominator": "결과 있는 검색",
       "mart_columns": [
-        "daily_search.clicked_searches",
-        "daily_search.result_searches"
+        "agg_search_daily.clicked_searches",
+        "agg_search_daily.result_searches"
       ],
       "why": "결과가 쓸모 있었는가"
     },
@@ -1741,8 +1741,8 @@
       "unit": "순위",
       "denominator": "클릭된 검색",
       "mart_columns": [
-        "daily_search.first_click_position_sum",
-        "daily_search.clicked_searches"
+        "agg_search_daily.first_click_position_sum",
+        "agg_search_daily.clicked_searches"
       ],
       "why": "원하는 결과가 위에 있는가",
       "direction": "down"
@@ -1757,8 +1757,8 @@
       "unit": "건",
       "denominator": "클릭된 검색",
       "mart_columns": [
-        "daily_search.top3_clicks",
-        "daily_search.clicked_searches"
+        "agg_search_daily.top3_clicks",
+        "agg_search_daily.clicked_searches"
       ],
       "why": "랭킹 품질을 클릭으로 본 값"
     },
@@ -1772,8 +1772,8 @@
       "unit": "건",
       "denominator": "검색 수",
       "mart_columns": [
-        "daily_search.reformulated_searches",
-        "daily_search.searches"
+        "agg_search_daily.reformulated_searches",
+        "agg_search_daily.searches"
       ],
       "why": "원하는 것을 못 찾아 고쳐 친 정도",
       "direction": "down"
@@ -1788,8 +1788,8 @@
       "unit": "세션",
       "denominator": "검색 세션",
       "mart_columns": [
-        "daily_search.search_sessions_applied",
-        "daily_search.search_sessions"
+        "agg_search_daily.search_sessions_applied",
+        "agg_search_daily.search_sessions"
       ],
       "why": "검색이 거래로 이어지는 정도"
     },
@@ -1803,8 +1803,8 @@
       "unit": "검색어",
       "denominator": "—",
       "mart_columns": [
-        "daily_query.searches",
-        "daily_query.zero_result_searches"
+        "lst_search_query_daily.searches",
+        "lst_search_query_daily.zero_result_searches"
       ],
       "why": "평가 대상 검색어를 고르는 기준",
       "direction": "down"
@@ -1819,7 +1819,7 @@
       "unit": "검색어",
       "denominator": "실패 검색어",
       "mart_columns": [
-        "daily_query.eval_dates"
+        "lst_search_query_daily.eval_dates"
       ],
       "why": "실패가 개선 작업으로 넘어갔는가"
     },
@@ -1833,8 +1833,8 @@
       "unit": "건",
       "denominator": "검색 수",
       "mart_columns": [
-        "daily_search.ga_logged_searches",
-        "daily_search.searches"
+        "agg_search_daily.ga_logged_searches",
+        "agg_search_daily.searches"
       ],
       "why": "두 원천을 붙인 지표를 믿을 수 있는가"
     },
@@ -1848,8 +1848,8 @@
       "unit": "건",
       "denominator": "검색 수",
       "mart_columns": [
-        "daily_search.clicked_searches",
-        "daily_search.searches"
+        "agg_search_daily.clicked_searches",
+        "agg_search_daily.searches"
       ],
       "why": "결과 0건이 줄어 분모가 바뀌는 클릭률과 달리 검색 1건이 클릭으로 이어지는 정도"
     },
@@ -1863,7 +1863,7 @@
       "unit": "건",
       "denominator": "—",
       "mart_columns": [
-        "weekly_eval_ops.labels"
+        "agg_eval_ops_weekly.labels"
       ],
       "why": "평가 처리량의 기본 단위"
     },
@@ -1877,8 +1877,8 @@
       "unit": "과제",
       "denominator": "목표 과제",
       "mart_columns": [
-        "weekly_batch.done_tasks",
-        "weekly_batch.target_tasks"
+        "lst_eval_batch_weekly.done_tasks",
+        "lst_eval_batch_weekly.target_tasks"
       ],
       "why": "약속한 양을 채우고 있는가"
     },
@@ -1892,11 +1892,11 @@
       "unit": "배치",
       "denominator": "—",
       "mart_columns": [
-        "weekly_batch.remaining_tasks",
-        "weekly_batch.days_to_due",
-        "weekly_batch.priority",
-        "weekly_batch.created_date",
-        "weekly_eval_ops.tasks_completed"
+        "lst_eval_batch_weekly.remaining_tasks",
+        "lst_eval_batch_weekly.days_to_due",
+        "lst_eval_batch_weekly.priority",
+        "lst_eval_batch_weekly.created_date",
+        "agg_eval_ops_weekly.tasks_completed"
       ],
       "why": "우선순위 조정·인력 재배치 신호",
       "direction": "down"
@@ -1911,7 +1911,7 @@
       "unit": "명",
       "denominator": "—",
       "mart_columns": [
-        "weekly_rater.rater_id"
+        "lst_eval_rater_weekly.rater_id"
       ],
       "why": "투입 인력 규모"
     },
@@ -1925,8 +1925,8 @@
       "unit": "건",
       "denominator": "활동 평가자",
       "mart_columns": [
-        "weekly_eval_ops.labels",
-        "weekly_rater.rater_id"
+        "agg_eval_ops_weekly.labels",
+        "lst_eval_rater_weekly.rater_id"
       ],
       "why": "인당 생산성"
     },
@@ -1940,8 +1940,8 @@
       "unit": "초",
       "denominator": "라벨 수",
       "mart_columns": [
-        "weekly_eval_ops.handle_seconds",
-        "weekly_eval_ops.labels"
+        "agg_eval_ops_weekly.handle_seconds",
+        "agg_eval_ops_weekly.labels"
       ],
       "why": "지침·과제 난이도 변화가 생산성에 주는 영향"
     },
@@ -1955,8 +1955,8 @@
       "unit": "건",
       "denominator": "정답셋 라벨",
       "mart_columns": [
-        "weekly_eval_ops.gold_correct",
-        "weekly_eval_ops.gold_labels"
+        "agg_eval_ops_weekly.gold_correct",
+        "agg_eval_ops_weekly.gold_labels"
       ],
       "why": "라벨 품질의 절대 기준"
     },
@@ -1970,8 +1970,8 @@
       "unit": "쌍",
       "denominator": "라벨 쌍",
       "mart_columns": [
-        "weekly_eval_ops.agree_pairs",
-        "weekly_eval_ops.label_pairs"
+        "agg_eval_ops_weekly.agree_pairs",
+        "agg_eval_ops_weekly.label_pairs"
       ],
       "why": "지침이 같은 판단을 만들고 있는가"
     },
@@ -1985,13 +1985,13 @@
       "unit": "—",
       "denominator": "—",
       "mart_columns": [
-        "weekly_eval_ops.agree_pairs",
-        "weekly_eval_ops.label_pairs",
-        "weekly_eval_ops.labels_g0",
-        "weekly_eval_ops.labels_g1",
-        "weekly_eval_ops.labels_g2",
-        "weekly_eval_ops.labels_g3",
-        "weekly_eval_ops.final_labels"
+        "agg_eval_ops_weekly.agree_pairs",
+        "agg_eval_ops_weekly.label_pairs",
+        "agg_eval_ops_weekly.labels_g0",
+        "agg_eval_ops_weekly.labels_g1",
+        "agg_eval_ops_weekly.labels_g2",
+        "agg_eval_ops_weekly.labels_g3",
+        "agg_eval_ops_weekly.final_labels"
       ],
       "why": "등급 쏠림에 흔들리지 않는 일치도"
     },
@@ -2005,8 +2005,8 @@
       "unit": "건",
       "denominator": "라벨 수",
       "mart_columns": [
-        "weekly_eval_ops.rework_labels",
-        "weekly_eval_ops.labels"
+        "agg_eval_ops_weekly.rework_labels",
+        "agg_eval_ops_weekly.labels"
       ],
       "why": "검수 부담과 지침 모호성",
       "direction": "down"
@@ -2021,8 +2021,8 @@
       "unit": "명",
       "denominator": "—",
       "mart_columns": [
-        "weekly_rater.gold_correct",
-        "weekly_rater.gold_labels"
+        "lst_eval_rater_weekly.gold_correct",
+        "lst_eval_rater_weekly.gold_labels"
       ],
       "why": "재교육·배정 조정 대상",
       "direction": "down"
@@ -2037,7 +2037,7 @@
       "unit": "과제",
       "denominator": "—",
       "mart_columns": [
-        "weekly_eval_ops.tasks_completed"
+        "agg_eval_ops_weekly.tasks_completed"
       ],
       "why": "주간 처리량을 과제 단위로 본 값"
     }

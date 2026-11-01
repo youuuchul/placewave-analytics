@@ -304,7 +304,7 @@ export interface RankerEval {
   label: number
   n_labels: number
   popularity: number
-  v1_match: boolean
+  is_v1_match: boolean
   model_score: number | null
   rank_popularity: number | null
   rank_model: number | null
@@ -315,7 +315,7 @@ export interface RankerQueryEval {
   query_norm: string
   query_intent: string
   query_term: string | null
-  v1_match: boolean
+  is_v1_match: boolean
   requests: number
   zero_results: number
 }
@@ -345,7 +345,7 @@ export interface ExpRankerRequest extends Seg {
   is_reformulated: boolean
   latency_ms: number
   is_session_first: boolean
-  session_applied: boolean
+  did_session_apply: boolean
 }
 
 export interface WeeklyEvalOps {
@@ -411,44 +411,44 @@ export interface Meta {
 export interface Data {
   meta: Meta
   files: Partial<Record<LazyKey | 'person_day_meta' | 'person_day_gz', string>>
-  daily_metrics: DailyMetric[]
-  daily_ad: DailyAd[]
-  funnel_daily: FunnelDaily[]
-  weekly_cohort: WeeklyCohort[]
-  monthly_cohort: MonthlyCohort[]
-  weekly_activity: WeeklyActivity[]
-  monthly_summary: MonthlySummary[]
-  weekly_audience_funnel?: WeeklyAudienceFunnel[]
-  daily_revenue?: DailyRevenue[]
-  daily_subscription?: DailySubscription[]
-  daily_venue_registry?: DailyVenueRegistry[]
-  venue_registry?: VenueRegistry[]
-  monthly_contract?: MonthlyContract[]
-  contract_cohort?: ContractCohort[]
-  subscription_cohort?: SubscriptionCohort[]
-  weekly_eval_ops?: WeeklyEvalOps[]
-  weekly_rater?: WeeklyRater[]
-  weekly_batch?: WeeklyBatch[]
-  ranker_query_eval?: RankerQueryEval[]
-  ranker_feature?: RankerFeature[]
+  agg_traffic_daily: DailyMetric[]
+  agg_ads_campaign_daily: DailyAd[]
+  agg_funnel_daily: FunnelDaily[]
+  coh_traffic_weekly: WeeklyCohort[]
+  coh_traffic_monthly: MonthlyCohort[]
+  agg_traffic_weekly: WeeklyActivity[]
+  agg_summary_monthly: MonthlySummary[]
+  agg_funnel_audience_weekly?: WeeklyAudienceFunnel[]
+  agg_revenue_daily?: DailyRevenue[]
+  agg_member_subscription_daily?: DailySubscription[]
+  agg_venue_district_daily?: DailyVenueRegistry[]
+  lst_venue_snapshot?: VenueRegistry[]
+  agg_venue_contract_monthly?: MonthlyContract[]
+  coh_venue_contract_monthly?: ContractCohort[]
+  coh_member_subscription_monthly?: SubscriptionCohort[]
+  agg_eval_ops_weekly?: WeeklyEvalOps[]
+  lst_eval_rater_weekly?: WeeklyRater[]
+  lst_eval_batch_weekly?: WeeklyBatch[]
+  ml_ranker_query_eval?: RankerQueryEval[]
+  ml_ranker_feature?: RankerFeature[]
 }
 
 export interface LazyTables {
-  hourly_metrics: HourlyMetric[]
-  daily_channel: DailyChannel[]
-  daily_venue: DailyVenue[]
-  daily_event: DailyEvent[]
-  weekly_path: WeeklyPath[]
-  daily_search: DailySearch[]
-  daily_query: DailyQuery[]
-  exp_ranker_request: ExpRankerRequest[]
-  ranker_eval: RankerEval[]
-  person_day: PersonDay
+  agg_traffic_hourly: HourlyMetric[]
+  agg_traffic_channel_daily: DailyChannel[]
+  lst_venue_daily: DailyVenue[]
+  lst_event_daily: DailyEvent[]
+  agg_funnel_path_weekly: WeeklyPath[]
+  agg_search_daily: DailySearch[]
+  lst_search_query_daily: DailyQuery[]
+  exp_search_ranker_request: ExpRankerRequest[]
+  ml_ranker_pair_eval: RankerEval[]
+  agg_traffic_person_daily: PersonDay
 }
 
 export type LazyKey = keyof LazyTables
 
-/** person_day.bin 을 읽은 그대로. 행 i = w[2i], w[2i+1] (비트 배치는 persons.ts). 날짜 순 정렬. */
+/** agg_traffic_person_daily.bin 을 읽은 그대로. 행 i = w[2i], w[2i+1] (비트 배치는 persons.ts). 날짜 순 정렬. */
 export interface PersonDay {
   base_date: string
   codes: { c: string[]; p: string[]; m: string[] }

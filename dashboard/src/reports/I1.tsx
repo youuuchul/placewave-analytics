@@ -41,7 +41,7 @@ export default function I1({ data, search, queries }: { data: Data; search: Dail
     return { all, reg, rest }
   })
   const failed = useMemo(() => queryStats(queries, WEEK, WEEK_END).filter((q) => q.failed), [queries])
-  const batches = ((data.weekly_batch ?? []) as WeeklyBatch[]).filter((b) => b.week_start === BATCH_WEEK)
+  const batches = ((data.lst_eval_batch_weekly ?? []) as WeeklyBatch[]).filter((b) => b.week_start === BATCH_WEEK)
   const risk = riskIds(batches, teamPace(data, BATCH_WEEK))
   const atRisk = batches.filter((b) => risk.has(b.batch_id))
 
@@ -190,12 +190,12 @@ export default function I1({ data, search, queries }: { data: Data; search: Dail
 
       <Block title="데이터셋 구성">
         <Dataset
-          path={['raw.search_log · raw.eval_*', 'staging.int_search · int_label', 'marts.daily_search · daily_query · weekly_batch']}
+          path={['raw.search_log · raw.eval_*', 'staging.int_search_request · int_eval_label', 'marts.agg_search_daily · lst_search_query_daily · lst_eval_batch_weekly']}
           grain={
             <>
-              <span className="font-mono text-[12.5px]">daily_search</span> 일 × 의도 유형 × 랭킹 버전 × 세그먼트 3축 ·{' '}
-              <span className="font-mono text-[12.5px]">daily_query</span> 일 × 검색어 × 세그먼트 3축 ·{' '}
-              <span className="font-mono text-[12.5px]">weekly_batch</span> 주 × 배치(주말 시점 누적)
+              <span className="font-mono text-[12.5px]">agg_search_daily</span> 일 × 의도 유형 × 랭킹 버전 × 세그먼트 3축 ·{' '}
+              <span className="font-mono text-[12.5px]">lst_search_query_daily</span> 일 × 검색어 × 세그먼트 3축 ·{' '}
+              <span className="font-mono text-[12.5px]">lst_eval_batch_weekly</span> 주 × 배치(주말 시점 누적)
             </>
           }
           measures={[

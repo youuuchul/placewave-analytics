@@ -191,11 +191,11 @@ function Preview({ t, rows }: { t: CatalogTable; rows: Record<string, unknown>[]
   )
 }
 
-const LAZY_ROWS: string[] = ['hourly_metrics', 'daily_channel', 'daily_venue', 'daily_event', 'weekly_path'] satisfies LazyKey[]
+const LAZY_ROWS: string[] = ['agg_traffic_hourly', 'agg_traffic_channel_daily', 'lst_venue_daily', 'lst_event_daily', 'agg_funnel_path_weekly'] satisfies LazyKey[]
 
 function Detail({ t, data }: { t: CatalogTable; data: Data | null }) {
   const lazy = t.layer === 'marts' && LAZY_ROWS.includes(t.name)
-  const lz = useTable(data, (lazy ? t.name : 'daily_venue') as Exclude<LazyKey, 'person_day'>, lazy)
+  const lz = useTable(data, (lazy ? t.name : 'lst_venue_daily') as Exclude<LazyKey, 'agg_traffic_person_daily'>, lazy)
   const wait = lazy ? waitOf(lz) : null
   const rows = !(t.layer === 'marts' && data)
     ? undefined
@@ -306,7 +306,7 @@ export default function DataPage({
   if (cat === 'missing')
     return <main className="mx-auto max-w-[1280px] px-4 pb-20 pt-8 text-sm text-muted sm:px-6">카탈로그 없음</main>
 
-  const t = cat.tables.find((x) => idOf(x) === table) ?? cat.tables.find((x) => idOf(x) === 'marts.daily_metrics') ?? cat.tables[0]
+  const t = cat.tables.find((x) => idOf(x) === table) ?? cat.tables.find((x) => idOf(x) === 'marts.agg_traffic_daily') ?? cat.tables[0]
   const sel = idOf(t)
   const pick = (id: string) => {
     onTable(id)

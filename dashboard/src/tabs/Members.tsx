@@ -12,11 +12,11 @@ import Subscription from './Subscription'
 
 function MemberView({ data, s, range }: TabProps) {
   const seg = segFilter(s)
-  const m = useMemo(() => data.daily_metrics.filter(seg), [data, s.ch, s.pf, s.ms])
+  const m = useMemo(() => data.agg_traffic_daily.filter(seg), [data, s.ch, s.pf, s.ms])
   const cur = sum(inRange(m, range.from, range.to), ['new_persons', 'signups'])
   const prev = sum(inRange(m, range.prevFrom, range.prevTo), ['new_persons', 'signups'])
-  const pdL = useTable(data, 'person_day')
-  const hourL = useTable(data, 'hourly_metrics', range.oneDay)
+  const pdL = useTable(data, 'agg_traffic_person_daily')
+  const hourL = useTable(data, 'agg_traffic_hourly', range.oneDay)
   const pd = ready(pdL)
   const pw = waitOf(pdL)
   const visitors = (from: string, to: string) => {
@@ -70,7 +70,7 @@ function MemberView({ data, s, range }: TabProps) {
     const weeks = new Set<string>()
     const all = new Set<string>()
     const at4 = new Set<string>()
-    for (const r of data.weekly_cohort) {
+    for (const r of data.coh_traffic_weekly) {
       if (r.cohort_week < first || r.cohort_week > range.to || !seg(r)) continue
       all.add(r.cohort_week)
       if (addDays(r.cohort_week, 7 * r.week_offset) > lastFullWeek) continue

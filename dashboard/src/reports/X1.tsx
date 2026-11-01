@@ -16,7 +16,7 @@ const signed = (v: number | null, f: (x: number) => string) => (v == null ? '—
 export default function X1({ data }: { data: Data }) {
   const weeks = evalWeeks(data)
   const last = weeks[weeks.length - 1]
-  const ops = useMemo(() => (data.weekly_eval_ops ?? []).filter((r) => r.week_start <= last), [data, last])
+  const ops = useMemo(() => (data.agg_eval_ops_weekly ?? []).filter((r) => r.week_start <= last), [data, last])
   const zero = Object.fromEntries(OPS_KEYS.map((k) => [k, 0])) as Ops
   const byGuide = groupSum(ops, (r) => r.guideline_version, [...OPS_KEYS])
   const a = byGuide.get('v1') ?? zero
@@ -177,10 +177,10 @@ export default function X1({ data }: { data: Data }) {
 
       <Block title="데이터셋 구성">
         <Dataset
-          path={['raw.eval_labels', 'staging.int_label', 'marts.weekly_eval_ops']}
+          path={['raw.eval_labels', 'staging.int_eval_label', 'marts.agg_eval_ops_weekly']}
           grain={
             <>
-              <span className="font-mono text-[12.5px]">weekly_eval_ops</span> 1행 = 주 × 요청 부서 × 평가자 그룹 × 지침 버전. 카파는 성분(쌍 수·일치 쌍 수·등급별
+              <span className="font-mono text-[12.5px]">agg_eval_ops_weekly</span> 1행 = 주 × 요청 부서 × 평가자 그룹 × 지침 버전. 카파는 성분(쌍 수·일치 쌍 수·등급별
               최종 라벨 수)으로 저장하고 화면에서 계산한다
             </>
           }

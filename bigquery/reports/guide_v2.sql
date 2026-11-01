@@ -1,10 +1,10 @@
 -- 보고서 X1 평가 지침 개정 — 재현 쿼리 (SELECT 만)
--- 보고서 화면은 marts.weekly_eval_ops 를 받아 평가 운영 탭과 같은 함수(정확도·일치율·카파·건당 처리 시간·재작업률)로 계산한다.
+-- 보고서 화면은 marts.agg_eval_ops_weekly 를 받아 평가 운영 탭과 같은 함수(정확도·일치율·카파·건당 처리 시간·재작업률)로 계산한다.
 -- ① 마트에서 화면의 '기간 내 집계(주 × 지침)' 표를, ② 정제층에서 지침 버전별 누적 성분을 다시 센다(대조용).
 -- 기간 = 평가 시작 주 ~ 마지막 완료 주(주 끝이 기준일 이하). 기준일 = 일 마트의 마지막 날짜.
 
 -- ① 마트: 주 × 지침 집계
-WITH cutoff AS (SELECT MAX(kst_date) AS to_date FROM marts.daily_metrics)
+WITH cutoff AS (SELECT MAX(kst_date) AS to_date FROM marts.agg_traffic_daily)
 SELECT
   week_start,
   guideline_version,
@@ -21,21 +21,21 @@ SELECT
   SUM(labels_g2) AS labels_g2,
   SUM(labels_g3) AS labels_g3,
   SUM(tasks_completed) AS tasks_completed
-FROM marts.weekly_eval_ops, cutoff
+FROM marts.agg_eval_ops_weekly, cutoff
 WHERE DATE_ADD(week_start, INTERVAL 6 DAY) <= cutoff.to_date
 GROUP BY 1, 2
 ORDER BY 1, 2;
 
 -- ② 정제층: 지침 버전별 누적 성분 → 정확도·일치율·카파·건당 처리 시간·재작업률
-WITH cutoff AS (SELECT MAX(kst_date) AS to_date FROM marts.daily_metrics),
+WITH cutoff AS (SELECT MAX(kst_date) AS to_date FROM marts.agg_traffic_daily),
 g AS (
   SELECT
     guideline_version,
     COUNT(*) AS labels,
     COUNTIF(is_rework) AS rework_labels,
     SUM(handle_seconds) AS handle_seconds,
-    COUNTIF(gold_correct IS NOT NULL) AS gold_labels,
-    COUNTIF(gold_correct) AS gold_correct,
+    COUNTIF(is_gold_correct IS NOT NULL) AS gold_labels,
+    COUNTIF(is_gold_correct) AS gold_correct,
     COUNTIF(is_final) AS final_labels,
     SUM(pairs_with_prior) AS label_pairs,
     SUM(agree_with_prior) AS agree_pairs,
@@ -43,7 +43,7 @@ g AS (
     COUNTIF(is_final AND grade = 1) AS g1,
     COUNTIF(is_final AND grade = 2) AS g2,
     COUNTIF(is_final AND grade = 3) AS g3
-  FROM staging.int_label, cutoff
+  FROM staging.int_eval_label, cutoff
   WHERE DATE_ADD(week_start, INTERVAL 6 DAY) <= cutoff.to_date
   GROUP BY 1
 )

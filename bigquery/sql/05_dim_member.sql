@@ -2,8 +2,8 @@
 -- 1행: 회원 1명
 -- 키: member_id
 -- 파티션·클러스터: 없음 / member_id
--- 원천: raw.db_members (속성의 진실), staging.int_session (첫 유입·첫 방문을 로그에서 역산)
--- 소비: marts.weekly_cohort·monthly_cohort·weekly_activity·monthly_summary·weekly_audience_funnel·weekly_path (가입일),
+-- 원천: raw.db_members (속성의 진실), staging.int_traffic_session (첫 유입·첫 방문을 로그에서 역산)
+-- 소비: marts.coh_traffic_weekly·coh_traffic_monthly·agg_traffic_weekly·agg_summary_monthly·agg_funnel_audience_weekly·agg_funnel_path_weekly (가입일),
 --       회원 탭 분포, 애드혹 분석
 
 CREATE OR REPLACE TABLE staging.dim_member (
@@ -12,7 +12,7 @@ CREATE OR REPLACE TABLE staging.dim_member (
   signup_date DATE OPTIONS(description='가입일 (KST)'),
   region STRING OPTIONS(description='관심 지역'),
   genre_tags STRING OPTIONS(description='취향 장르, | 구분'),
-  marketing_opt_in BOOL OPTIONS(description='마케팅 수신 동의'),
+  is_marketing_opt_in BOOL OPTIONS(description='마케팅 수신 동의'),
   first_visit_date DATE OPTIONS(description='첫 방문일 (KST, 자동 로드 제외, 로그 역산)'),
   days_to_signup INT64 OPTIONS(description='첫 방문 → 가입 일수'),
   channel1 STRING OPTIONS(description='첫 유입 paid / non_paid'),
@@ -24,12 +24,12 @@ CREATE OR REPLACE TABLE staging.dim_member (
   snapshot_date DATE OPTIONS(description='원장 스냅샷 기준일')
 )
 CLUSTER BY member_id
-OPTIONS(description='회원 차원. 1행 = 회원 1명. 키 member_id. 원천 raw.db_members + staging.int_session(첫 유입 역산)')
+OPTIONS(description='회원 차원. 1행 = 회원 1명. 키 member_id. 원천 raw.db_members + staging.int_traffic_session(첫 유입 역산)')
 AS
 WITH s AS (
   SELECT person_id, client_id, started_at, is_auto_load, is_person_first_session, sign_ups,
          session_date, first_channel, device_platform, session_channel2, session_channel3
-  FROM staging.int_session
+  FROM staging.int_traffic_session
   WHERE session_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
 ),
 first_s AS (
@@ -55,7 +55,7 @@ SELECT
   DATE(m.signed_up_at, 'Asia/Seoul') AS signup_date,
   m.region,
   m.genre_tags,
-  m.marketing_opt_in,
+  m.marketing_opt_in AS is_marketing_opt_in,
   f.first_visit_date,
   DATE_DIFF(DATE(m.signed_up_at, 'Asia/Seoul'), f.first_visit_date, DAY) AS days_to_signup,
   f.first_channel AS channel1,

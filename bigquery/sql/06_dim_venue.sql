@@ -2,12 +2,12 @@
 -- 1행: 공간 1곳
 -- 키: venue_id
 -- 파티션·클러스터: 없음 / 없음
--- 원천: raw.db_venues, raw.db_events, staging.dim_contract, staging.int_contract_day (그 계약의 마지막 활성일 요금제)
--- 소비: marts.daily_venue·daily_venue_registry·venue_registry (공간 속성), raw.ml_query_parse·ml_ranker_scores·ml_ranker_features (공간명 해석·순위 모델 피처)
+-- 원천: raw.db_venues, raw.db_events, staging.dim_venue_contract, staging.int_venue_contract_day (그 계약의 마지막 활성일 요금제)
+-- 소비: marts.lst_venue_daily·agg_venue_district_daily·lst_venue_snapshot (공간 속성), raw.ml_query_parse·ml_ranker_scores·ml_ranker_features (공간명 해석·순위 모델 피처)
 --
--- 파트너 여부·요금제·계약일은 스냅샷 기준일에 활성인 계약 기준이다(활성 규칙은 dim_contract).
+-- 파트너 여부·요금제·계약일은 스냅샷 기준일에 활성인 계약 기준이다(활성 규칙은 dim_venue_contract).
 -- 기준일에 활성 계약이 없으면 is_partner = FALSE 이고 plan·계약일은 가장 최근 계약 값(계약 이력이 없으면 NULL).
--- plan 은 그 계약의 마지막 활성일 요금제(요금제 변경 반영, staging.int_contract_day). 진행 중이면 기준일 요금제다.
+-- plan 은 그 계약의 마지막 활성일 요금제(요금제 변경 반영, staging.int_venue_contract_day). 진행 중이면 기준일 요금제다.
 
 CREATE OR REPLACE TABLE staging.dim_venue (
   venue_id INT64 OPTIONS(description='공간 ID'),
@@ -31,7 +31,7 @@ CREATE OR REPLACE TABLE staging.dim_venue (
   contracts INT64 OPTIONS(description='계약 이력 건수'),
   snapshot_date DATE OPTIONS(description='원장 스냅샷 기준일')
 )
-OPTIONS(description='공간 차원. 1행 = 공간 1곳. 키 venue_id. 원천 raw.db_venues·db_events + staging.dim_contract·int_contract_day(기준일 파트너 여부·요금제)')
+OPTIONS(description='공간 차원. 1행 = 공간 1곳. 키 venue_id. 원천 raw.db_venues·db_events + staging.dim_venue_contract·int_venue_contract_day(기준일 파트너 여부·요금제)')
 AS
 WITH c AS (
   SELECT
@@ -48,12 +48,12 @@ WITH c AS (
       ORDER BY start_date <= snapshot_date AND (end_date IS NULL OR end_date > snapshot_date) DESC, started_at DESC, contract_id
       LIMIT 1
     )[OFFSET(0)] AS cur
-  FROM staging.dim_contract
+  FROM staging.dim_venue_contract
   GROUP BY venue_id
 ),
 last_plan AS (
   SELECT contract_id, ARRAY_AGG(plan ORDER BY kst_date DESC LIMIT 1)[OFFSET(0)] AS plan
-  FROM staging.int_contract_day
+  FROM staging.int_venue_contract_day
   WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
   GROUP BY contract_id
 ),

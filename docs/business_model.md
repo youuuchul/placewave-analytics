@@ -4,7 +4,7 @@
 >
 > 2026-10-23 재생성(해지와 이용·판매 연결, 상권 배분 계약, 검색 엔진·검색 실패 후 이탈, 관측 끝 구독 회차 보정) 뒤 마트 실측: **플랫폼 매출 2.57억 = 수수료 0.77 + 멤버십 0.99 + 파트너 플랜 0.81**, 거래액 12.81억, 실효 수수료율 6.00%, 파트너 부담률 13.26%. 아래 '실측' 표기는 이 값으로 고쳤고, 10-19 실측(2.65억)은 §5 표에 이력으로 남긴다.
 >
-> 2026-10-19 확인: 아래 2.61억(수수료 0.78 · 멤버십 1.00 · 파트너 플랜 0.84)·ARPA 8.1만·플랜 MRR 1,462만은 **A안 적용 전 추정**이다(옛 실행의 요금제별 매출에 새 요금 비율을 곱함). A안과 요금제 이동(월 1% 업그레이드 · 0.3% 다운그레이드)을 생성기에 넣은 뒤의 **마트 실측은 2.65억 = 수수료 0.77 + 멤버십 1.00 + 파트너 플랜 0.89**(`marts.daily_revenue` 1년 합), 실효 수수료율 5.77%, 파트너 부담률 13.34%다. 차이는 업그레이드로 베이직 공간 일부가 프로로 옮겨가 수수료는 줄고(3% 등급 거래 증가) 플랜 매출은 늘어난 효과다. 추정 문장은 당시 판단 근거로 남기고 실측을 옆에 적는다.
+> 2026-10-19 확인: 아래 2.61억(수수료 0.78 · 멤버십 1.00 · 파트너 플랜 0.84)·ARPA 8.1만·플랜 MRR 1,462만은 **A안 적용 전 추정**이다(옛 실행의 요금제별 매출에 새 요금 비율을 곱함). A안과 요금제 이동(월 1% 업그레이드 · 0.3% 다운그레이드)을 생성기에 넣은 뒤의 **마트 실측은 2.65억 = 수수료 0.77 + 멤버십 1.00 + 파트너 플랜 0.89**(`marts.agg_revenue_daily` 1년 합), 실효 수수료율 5.77%, 파트너 부담률 13.34%다. 차이는 업그레이드로 베이직 공간 일부가 프로로 옮겨가 수수료는 줄고(3% 등급 거래 증가) 플랜 매출은 늘어난 효과다. 추정 문장은 당시 판단 근거로 남기고 실측을 옆에 적는다.
 
 ## 요약 — Placewave는 어떻게 돈을 벌고, 무엇을 보면 건강한가
 
@@ -105,36 +105,36 @@ Placewave는 도심의 공간 — 카페·바·라운지·라이브홀·루프�
 
 | 축 | 코드 | 이름 | 영문 | 정의·산식 | 단위 | 마트 열 | 화면 | 상태 |
 |---|---|---|---|---|---|---|---|---|
-| 전체 | M01 | 플랫폼 매출 | Platform revenue | 수수료 + 구독 + 파트너 플랜 (티켓 결제액 제외) | 원 | `daily_revenue.net_amount` 전 kind 합 | 개요 스코어보드 | 재정의(총 매출) |
-| 전체 | M05 | 매출 구성 | Revenue mix | 종류별 net_amount ÷ 플랫폼 매출 | % | `daily_revenue.net_amount`, `kind` | 개요 매출 구성 카드 | 재정의 |
-| 거래 | M09 | 거래액 | GMV | 결제 완료 티켓 정가 합, 환불 제외, 할인 전 | 원 | `daily_revenue.gmv_amount*` | 매출 구성 보조선, 행사·결제 | 신설 |
-| 거래 | M10 | 수수료 매출 | Commission revenue | Σ 정가 × 등급별 율, 환불 시 차감 | 원 | `daily_revenue.net_amount`(kind=ticket) | 개요 매출 구성 | 신설 |
+| 전체 | M01 | 플랫폼 매출 | Platform revenue | 수수료 + 구독 + 파트너 플랜 (티켓 결제액 제외) | 원 | `agg_revenue_daily.net_amount` 전 kind 합 | 개요 스코어보드 | 재정의(총 매출) |
+| 전체 | M05 | 매출 구성 | Revenue mix | 종류별 net_amount ÷ 플랫폼 매출 | % | `agg_revenue_daily.net_amount`, `kind` | 개요 매출 구성 카드 | 재정의 |
+| 거래 | M09 | 거래액 | GMV | 결제 완료 티켓 정가 합, 환불 제외, 할인 전 | 원 | `agg_revenue_daily.gmv_amount*` | 매출 구성 보조선, 행사·결제 | 신설 |
+| 거래 | M10 | 수수료 매출 | Commission revenue | Σ 정가 × 등급별 율, 환불 시 차감 | 원 | `agg_revenue_daily.net_amount`(kind=ticket) | 개요 매출 구성 | 신설 |
 | 거래 | M11 | 실효 수수료율 | Take rate | 수수료 매출 ÷ 거래액 | % | `net_amount`, `gmv_amount*` | 행사·결제 매출 구성 | 신설 |
-| 거래 | M02 | 티켓 결제액 | Ticket payments | 정가 − 멤버 할인, 환불 제외 (매출 아님) | 원 | `daily_revenue.paid_amount*` | 행사·결제 | 개명·재정의(티켓 매출) |
+| 거래 | M02 | 티켓 결제액 | Ticket payments | 정가 − 멤버 할인, 환불 제외 (매출 아님) | 원 | `agg_revenue_daily.paid_amount*` | 행사·결제 | 개명·재정의(티켓 매출) |
 | 거래 | M06 | 객단가 | AOV | 거래액 ÷ 결제 건 | 원 | `gmv_amount*`, `pay_count` | 행사·결제 | 재정의(정가 기준 명시) |
 | 거래 | M12 | 환불률 | Refund rate | 환불 건 ÷ 결제 건 (금액 기준 병기) | % | `refund_count*`, `refund_amount*` | 행사·결제 | 신설 |
 | 거래 | M08 | 파트너 거래액 비중 | Partner GMV share | 파트너 공간 거래액 ÷ 거래액 | % | `gmv_amount*`, `fee_tier*` | 행사·결제 | 재정의(순매출→거래액) |
 | 거래 | C05·C12·C13 | 결제 전환·결제·결제 금액(로그) | — | 현행 | — | 현행 | 현행 | 유지(C13 라벨에 `로그` 명시) |
-| 거래 | C22 | 결제자 | Payers | 기간 안 티켓을 1건 이상 결제한 사람(기간 고유) | 명 | `person_day.flags(paid)` | 지표 가이드(북극성 입력 지표) | 신설(10-22) |
-| 멤버십 | S01 | 활성 구독자 | Active subscribers | 기준일 활성 구독 회원 | 명 | `daily_subscription.active_subscribers` | 개요·회원 구독 | 개명(구독자) |
+| 거래 | C22 | 결제자 | Payers | 기간 안 티켓을 1건 이상 결제한 사람(기간 고유) | 명 | `agg_traffic_person_daily.flags(paid)` | 지표 가이드(북극성 입력 지표) | 신설(10-22) |
+| 멤버십 | S01 | 활성 구독자 | Active subscribers | 기준일 활성 구독 회원 | 명 | `agg_member_subscription_daily.active_subscribers` | 개요·회원 구독 | 개명(구독자) |
 | 멤버십 | S02·S03 | 신규 구독·구독 해지 | New / Churned | 현행 | 건 | 현행 | 회원 구독 | 유지 |
-| 멤버십 | S04 | 구독 MRR (ARR 보조) | MRR / ARR | 활성 × 월 요금, ARR = MRR × 12 | 원 | `daily_subscription.mrr` | 회원 구독 | 유지 |
+| 멤버십 | S04 | 구독 MRR (ARR 보조) | MRR / ARR | 활성 × 월 요금, ARR = MRR × 12 | 원 | `agg_member_subscription_daily.mrr` | 회원 구독 | 유지 |
 | 멤버십 | S05 | 구독 월 해지율 | Subscriber churn | 기간 해지 ÷ 구독자·월(Σ 일별 활성 ÷ 30). 짧은 기간에는 월초 활성 기준과 같고, 출시 전부터 걸친 기간에도 계산된다. 단일 요금이라 매출 해지율과 같다 | % | 현행 | 회원 구독 | 개명(월 이탈률) |
 | 멤버십 | S08 | 구독 LTV(추정) | Subscriber LTV | (월 요금 − 1인·월 할인) ÷ 월 해지율 | 원 | `mrr`, `churned_subscribers`, 할인액 | 회원 구독 | 신설 |
-| 멤버십 | S09 | 구독 코호트 유지율 | Subscription cohort retention | 시작 월 코호트 중 n개월 뒤 활성 | % | `subscription_cohort*` | 회원 구독 히트맵 | 신설 |
+| 멤버십 | S09 | 구독 코호트 유지율 | Subscription cohort retention | 시작 월 코호트 중 n개월 뒤 활성 | % | `coh_member_subscription_monthly*` | 회원 구독 히트맵 | 신설 |
 | 멤버십 | S10 | 회원 대비 구독 비중 | Subscriber penetration | 활성 구독자 ÷ 누적 회원 | % | `active_subscribers`, `signups` | 회원 구독 | 신설 |
 | 멤버십 | S11 | 멤버 할인 부담률 | Benefit cost ratio | 멤버 할인액 ÷ 구독 매출 | % | `discount_amount`, `net_amount`(membership) | 회원 구독 | 신설(M07 짝) |
 | 멤버십 | M03·M07·S06·S07 | 구독 매출·할인액·구독자 결제 비교·구독자 결제액 | — | 현행 | — | 현행 | 현행 | 유지 |
-| 파트너 | M04 | 파트너 플랜 매출 | Partner plan revenue | 활성 계약 월 요금 일할 합 | 원 | `daily_revenue.net_amount`(kind=partner_plan*) | 개요 매출 구성 | 개명(B2B 매출) |
-| 파트너 | P05 | 파트너 플랜 MRR (ARR 보조) | Plan MRR / ARR | 기준일 활성 계약 월 요금 합 | 원 | `daily_venue_registry.mrr_*` | 공간 | 개명(B2B MRR) |
+| 파트너 | M04 | 파트너 플랜 매출 | Partner plan revenue | 활성 계약 월 요금 일할 합 | 원 | `agg_revenue_daily.net_amount`(kind=partner_plan*) | 개요 매출 구성 | 개명(B2B 매출) |
+| 파트너 | P05 | 파트너 플랜 MRR (ARR 보조) | Plan MRR / ARR | 기준일 활성 계약 월 요금 합 | 원 | `agg_venue_district_daily.mrr_*` | 공간 | 개명(B2B MRR) |
 | 파트너 | P02·P03·P04 | 파트너 공간·신규 계약·계약 해지 | Active / New / Churned contracts | 현행 | 곳·건 | 현행 | 공간 | 유지 |
 | 파트너 | P06 | 파트너 전환율 | Partner conversion | 파트너 공간 ÷ 등록 공간 | % | 현행 | 공간 | 개명(파트너 비중) |
 | 파트너 | P10 | ARPA | ARPA | 플랜 MRR ÷ 활성 계약 | 원 | `mrr_*`, `partner_total` | 공간 | 신설 |
-| 파트너 | P11 | 계약 월 해지율 | Logo churn | 월 해지 계약 ÷ 월초 활성 계약 | % | `monthly_contract*` | 공간 | 신설 |
-| 파트너 | P12 | 매출 해지율 | Revenue churn | (해지 + 다운그레이드 MRR) ÷ 월초 MRR | % | `monthly_contract*` | 공간 | 신설 |
-| 파트너 | P13 | GRR | Gross revenue retention | (월초 MRR − 해지 − 다운그레이드) ÷ 월초 MRR | % | `monthly_contract*` | 공간 | 신설 |
-| 파트너 | P14 | NRR | Net revenue retention | GRR 분자 + 업그레이드 MRR, ÷ 월초 MRR | % | `monthly_contract*` | 공간 | 신설 |
-| 파트너 | P15 | 계약 코호트 유지율 | Contract cohort retention | 계약 시작 월 코호트 중 n개월 뒤 활성(건·MRR) | % | `contract_cohort*` | 공간 히트맵 | 신설 |
+| 파트너 | P11 | 계약 월 해지율 | Logo churn | 월 해지 계약 ÷ 월초 활성 계약 | % | `agg_venue_contract_monthly*` | 공간 | 신설 |
+| 파트너 | P12 | 매출 해지율 | Revenue churn | (해지 + 다운그레이드 MRR) ÷ 월초 MRR | % | `agg_venue_contract_monthly*` | 공간 | 신설 |
+| 파트너 | P13 | GRR | Gross revenue retention | (월초 MRR − 해지 − 다운그레이드) ÷ 월초 MRR | % | `agg_venue_contract_monthly*` | 공간 | 신설 |
+| 파트너 | P14 | NRR | Net revenue retention | GRR 분자 + 업그레이드 MRR, ÷ 월초 MRR | % | `agg_venue_contract_monthly*` | 공간 | 신설 |
+| 파트너 | P15 | 계약 코호트 유지율 | Contract cohort retention | 계약 시작 월 코호트 중 n개월 뒤 활성(건·MRR) | % | `coh_venue_contract_monthly*` | 공간 히트맵 | 신설 |
 | 파트너 | P16 | 파트너 부담률 | Partner cost ratio | (파트너 공간 수수료 + 플랜 매출) ÷ 파트너 거래액 | % | `net_amount`, `gmv_amount*`, `fee_tier*` | 공간 | 신설 |
 
 - 신설 15개(M09~M12, S08~S11, P10~P16), 개명·재정의 10개(M01·M02·M04·M05·M06·M08·S01·S05·P05·P06). 반영 후 지표 99개. 10-22 북극성(C12 결제)을 정하며 입력 지표 C22 결제자를 더했다(지표 가이드 112개).
@@ -146,17 +146,17 @@ Placewave는 도심의 공간 — 카페·바·라운지·라이브홀·루프�
 
 | 순위 | 대상 | 변경 | 검사 |
 |---|---|---|---|
-| P1 | `staging.map_fee_rate`(신설) | (fee_tier, rate, valid_from) 규칙 표. 등급 non/basic/pro, 율의 유일한 원본 | — |
+| P1 | `staging.map_revenue_fee_rate`(신설) | (fee_tier, rate, valid_from) 규칙 표. 등급 non/basic/pro, 율의 유일한 원본 | — |
 | P1 | `staging.fct_order` | 티켓 행에 개최 시점 `fee_tier`, `list_price`, `fee_amount`(환불 시 0) | fee = Σ 정가 × 율 재계산 일치 |
-| P1 | `marts.daily_revenue` | kind 를 `ticket / membership / partner_plan` 로. 티켓 행 열: `pay_count, gmv_amount, discount_amount, paid_amount, refund_count, refund_amount, fee_tier`(partner_flag 대체), `net_amount = 수수료`. Σ net_amount = 플랫폼 매출 한 줄 유지 | C9 를 `paid_amount` 대 원장으로 바꾸고, `gmv_amount − discount_amount = paid_amount` 행 단위 단언 추가 |
+| P1 | `marts.agg_revenue_daily` | kind 를 `ticket / membership / partner_plan` 로. 티켓 행 열: `pay_count, gmv_amount, discount_amount, paid_amount, refund_count, refund_amount, fee_tier`(partner_flag 대체), `net_amount = 수수료`. Σ net_amount = 플랫폼 매출 한 줄 유지 | C9 를 `paid_amount` 대 원장으로 바꾸고, `gmv_amount − discount_amount = paid_amount` 행 단위 단언 추가 |
 | P1 | 개요 탭 | 스코어보드 한 줄: 방문자·신규 방문자·가입·결제·플랫폼 매출·활성 구독자(뒤 둘은 세그먼트 필터 시 숨김 — 현행 매출 행 규칙). 매출 구성 카드: 수수료·멤버십·파트너 플랜 누적 막대 + 거래액 보조선(오른쪽 축), 분해 타일에 실효 수수료율 | 캡처 90일·1년·1일, 필터 적용 시 숨김 확인 |
 | P1 | `metrics.json`·`docs/metrics.md` | §3 개명·재정의·신설 반영, 매출 세 갈래 공통 규칙 문구 교체 | 지표 수 = 99 |
-| P2 | `marts.monthly_contract`(신설) | 월 × 요금제: `contracts_start, new, churned, mrr_start, mrr_new, mrr_churned, mrr_expansion, mrr_contraction, mrr_end` | mrr_start + new − churned ± 변경 = mrr_end, mrr_end = `daily_venue_registry` 월말 |
-| P2 | `marts.contract_cohort`·`subscription_cohort`(신설) | 시작 월 × 경과 월: `cohort_size, retained, mrr_retained` | 0개월 retained = cohort_size |
+| P2 | `marts.agg_venue_contract_monthly`(신설) | 월 × 요금제: `contracts_start, new, churned, mrr_start, mrr_new, mrr_churned, mrr_expansion, mrr_contraction, mrr_end` | mrr_start + new − churned ± 변경 = mrr_end, mrr_end = `agg_venue_district_daily` 월말 |
+| P2 | `marts.coh_venue_contract_monthly`·`coh_member_subscription_monthly`(신설) | 시작 월 × 경과 월: `cohort_size, retained, mrr_retained` | 0개월 retained = cohort_size |
 | P2 | 공간 탭 | 스코어보드에 ARPA·계약 월 해지율·GRR, 추이 아래 계약 코호트 히트맵 | — |
 | P2 | 회원 탭 구독 보기 | 월 해지율 옆 LTV·할인 부담률, 구독 코호트 히트맵 | — |
 | P3 | 생성기 | 수수료율·플랜 요금 상수화, 월 1% 베이직→프로 업그레이드·0.3% 다운그레이드 추가(없으면 NRR = GRR 이라 P14 가 의미 없음), 단언 추가: 실효 수수료율 5~7%, 파트너 부담률 ≤ 15% | `validate.py` |
-| P3 | 월간 탭 | `monthly_summary` 에 `gmv_amount, fee_amount, plan_amount` 추가, `광고비 ÷ 플랫폼 매출` | — |
+| P3 | 월간 탭 | `agg_summary_monthly` 에 `gmv_amount, fee_amount, plan_amount` 추가, `광고비 ÷ 플랫폼 매출` | — |
 
 ## 5. 시나리오 수치 재조정
 

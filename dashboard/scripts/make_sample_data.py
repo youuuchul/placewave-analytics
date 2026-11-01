@@ -271,7 +271,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
     ev: dict[tuple, dict] = defaultdict(lambda: defaultdict(int))
     vn: dict[tuple, dict] = defaultdict(lambda: defaultdict(int))
     month_channel: dict[str, dict] = defaultdict(lambda: defaultdict(int))
-    person_day: dict[tuple[int, date], tuple[list[bool], bool, bool]] = {}
+    agg_traffic_person_daily: dict[tuple[int, date], tuple[list[bool], bool, bool]] = {}
     wp: dict[tuple, int] = defaultdict(int)
     prng = random.Random(seed + 1)
     pd_flags: dict[tuple[int, date], int] = {}
@@ -373,7 +373,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
                 | (PD["multi_session"] if n_sess >= 2 else 0)
                 | (PD["first_visit"] if first else 0)
             )
-            person_day[(p.pid, d)] = (hits, any(c[0] == "paid" for c in chans), applies > 0)
+            agg_traffic_person_daily[(p.pid, d)] = (hits, any(c[0] == "paid" for c in chans), applies > 0)
             wk_seg = p.seg(monday(d))
             for _ in range(n_sess):
                 land = pick(prng, LANDING)
@@ -422,7 +422,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
 
     ds = lambda d: d.isoformat()  # noqa: E731
     out: dict = {}
-    out["daily_metrics"] = [
+    out["agg_traffic_daily"] = [
         {"kst_date": ds(k[0]), "channel1": k[1], "device_platform": k[2], "member_seg": k[3], **v}
         for k, v in sorted(dm.items())
     ]
@@ -441,10 +441,10 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         "pay_amount",
         "cancels",
     ]
-    for r in out["daily_metrics"]:
+    for r in out["agg_traffic_daily"]:
         for c in metric_cols:
             r.setdefault(c, 0)
-    out["hourly_metrics"] = [
+    out["agg_traffic_hourly"] = [
         {
             "kst_date": ds(k[0]),
             "kst_hour": k[1],
@@ -458,7 +458,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         }
         for k, v in sorted(hm.items())
     ]
-    out["daily_channel"] = [
+    out["agg_traffic_channel_daily"] = [
         {
             "kst_date": ds(k[0]),
             "channel1": k[1],
@@ -471,7 +471,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         for k, v in sorted(dc.items())
     ]
     camp_names = {c["campaign_id"]: c["name"] for c in campaigns}
-    out["daily_ad"] = [
+    out["agg_ads_campaign_daily"] = [
         {
             "kst_date": ds(k[0]),
             "campaign_id": k[1],
@@ -495,7 +495,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         for k, v in sorted(ad.items())
     ]
     ev_meta = {e["event_id"]: e for e in events}
-    out["daily_event"] = [
+    out["lst_event_daily"] = [
         {
             "kst_date": ds(k[0]),
             "event_id": k[1],
@@ -508,7 +508,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         for k, v in sorted(ev.items())
     ]
     vmeta = {v["venue_id"]: v for v in venues}
-    out["daily_venue"] = [
+    out["lst_venue_daily"] = [
         {
             "kst_date": ds(k[0]),
             "venue_id": k[1],
@@ -519,7 +519,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         }
         for k, v in sorted(vn.items())
     ]
-    out["funnel_daily"] = [
+    out["agg_funnel_daily"] = [
         {
             "kst_date": ds(k[0]),
             "step": k[1],
@@ -567,7 +567,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
             mc[(cm, seg_m, off)][0] += 1
             mc[(cm, seg_m, off)][1] += int(mk in months_seen)
 
-    out["weekly_cohort"] = [
+    out["coh_traffic_weekly"] = [
         {
             "cohort_week": ds(k[0]),
             "week_offset": k[4],
@@ -579,7 +579,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         }
         for k, v in sorted(wc.items())
     ]
-    out["monthly_cohort"] = [
+    out["coh_traffic_monthly"] = [
         {
             "cohort_month": k[0].strftime("%Y-%m"),
             "month_offset": k[2],
@@ -589,7 +589,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         }
         for k, v in sorted(mc.items())
     ]
-    out["weekly_activity"] = [
+    out["agg_traffic_weekly"] = [
         {"week_start": ds(k[0]), "channel1": k[1], "device_platform": k[2], "member_seg": k[3], **v}
         for k, v in sorted(wa.items())
     ]
@@ -601,7 +601,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         weeks_order = sorted({monday(d) for d in p.visits})
         for wk in weeks_order:
             wdays = [d for d in p.visits if monday(d) == wk]
-            recs = [person_day[(p.pid, d)] for d in wdays]
+            recs = [agg_traffic_person_daily[(p.pid, d)] for d in wdays]
             reach = [any(r[0][i] for r in recs) for i in range(5)]
             weekly_paid = any(r[1] for r in recs)
             member = p.seg(wk)
@@ -621,7 +621,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
             paid_before = paid_before or reach[4]
             applied_before = applied_before or any(r[2] for r in recs)
 
-    out["weekly_audience_funnel"] = [
+    out["agg_funnel_audience_weekly"] = [
         {
             "week_start": ds(k[0]),
             "audience_id": k[1],
@@ -633,7 +633,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
         }
         for k, n in sorted(wf.items(), key=lambda kv: (kv[0][0], AUDIENCES.index(kv[0][1]), FUNNEL_STEPS.index(kv[0][2]), kv[0][3:]))
     ]
-    out["weekly_path"] = [
+    out["agg_funnel_path_weekly"] = [
         {
             "week_start": ds(k[0]),
             "channel1": k[1],
@@ -670,7 +670,7 @@ def build(seed: int, to_date: date, weeks: int, persons: int) -> dict:
                 "top_channel": max(ch, key=ch.get) if ch else None,
             }
         )
-    out["monthly_summary"] = ms
+    out["agg_summary_monthly"] = ms
     build_v2(seed, out, people, days, venues, events, payments, pd_flags)
 
     tables = {k: len(v["rows"]) if isinstance(v, dict) else len(v) for k, v in out.items()}
@@ -702,14 +702,14 @@ def build_v2(
     payments: list[tuple[date, int, int, int]],
     pd_flags: dict[tuple[int, date], int],
 ) -> None:
-    """시나리오 2.0 마트(공간 원장·계약·구독·매출·월 계약·코호트)와 person_day 를 샘플로 만든다.
+    """시나리오 2.0 마트(공간 원장·계약·구독·매출·월 계약·코호트)와 agg_traffic_person_daily 를 샘플로 만든다.
 
     매출은 A안(docs/business_model.md) 기준: 티켓은 수수료(정가 × 등급별 율)만 플랫폼 매출이고,
     멤버십 월 9,900원, 파트너 플랜 월 4.9만·14.9만(월 1% 업그레이드·0.3% 다운그레이드).
 
     Args:
         seed: 난수 시드.
-        out: 결과 사전. 새 키를 추가하고 monthly_summary 행에 열을 더한다.
+        out: 결과 사전. 새 키를 추가하고 agg_summary_monthly 행에 열을 더한다.
         people: 샘플 사람 목록.
         days: 기간 날짜 목록.
         venues: 행사를 여는 공간(샘플 이벤트용).
@@ -835,8 +835,8 @@ def build_v2(
         return x is not None and x[0] <= di and (x[1] is None or di < x[1])
 
     by_pid = {p.pid: p for p in people}
-    dm_index = {(r["kst_date"], r["channel1"], r["device_platform"], r["member_seg"]): r for r in out["daily_metrics"]}
-    for r in out["daily_metrics"]:
+    dm_index = {(r["kst_date"], r["channel1"], r["device_platform"], r["member_seg"]): r for r in out["agg_traffic_daily"]}
+    for r in out["agg_traffic_daily"]:
         r["subscribers"] = 0
         r["sub_payers"] = 0
     for (pid, d), f in list(pd_flags.items()):
@@ -925,7 +925,7 @@ def build_v2(
         "net_amount",
         "payers",
     ]
-    out["daily_revenue"] = [
+    out["agg_revenue_daily"] = [
         {
             "kst_date": ds(k[0]),
             "kind": k[1],
@@ -938,7 +938,7 @@ def build_v2(
             key=lambda kv: (kv[0][0], kinds.index(kv[0][1]), FEE_TIERS.index(kv[0][2]) if kv[0][2] else 0),
         )
     ]
-    out["daily_subscription"] = subs_rows
+    out["agg_member_subscription_daily"] = subs_rows
 
     regions = [r["name"] for r in REGIONS]
     dvr = []
@@ -961,14 +961,14 @@ def build_v2(
                     "mrr_pro": PLAN_FEE["pro"] * act.count("pro"),
                 }
             )
-    out["daily_venue_registry"] = dvr
+    out["agg_venue_district_daily"] = dvr
 
     last = n_days - 1
     views28: dict[int, int] = defaultdict(int)
-    for r in out["daily_venue"]:
+    for r in out["lst_venue_daily"]:
         if r["kst_date"] > ds(last - 28):
             views28[r["venue_id"]] += r["detail_viewers"]
-    out["venue_registry"] = []
+    out["lst_venue_snapshot"] = []
     for v in reg:
         if v["registered_day"] > last:
             continue
@@ -976,7 +976,7 @@ def build_v2(
         partner = partner_on(v["venue_id"], last)
         base = views28.get(v["venue_id"], 0)
         synth = int(v["pop"] * (2.2 if partner else 1.0) * 4)
-        out["venue_registry"].append(
+        out["lst_venue_snapshot"].append(
             {
                 "venue_id": v["venue_id"],
                 "name": v["name"],
@@ -1001,16 +1001,16 @@ def build_v2(
         )
 
     by_month: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    for r in out["daily_revenue"]:
+    for r in out["agg_revenue_daily"]:
         z = by_month[r["kst_date"][:7]]
         z[r["kind"]] += r["net_amount"]
         z["gmv"] += r["gmv_amount"] or 0
-    for r in out["daily_ad"]:
+    for r in out["agg_ads_campaign_daily"]:
         by_month[r["kst_date"][:7]]["ad"] += r["spend"]
     eom: dict[str, int] = {}
     for i in range(n_days):
         eom[ds(i)[:7]] = i
-    for row in out["monthly_summary"]:
+    for row in out["agg_summary_monthly"]:
         m = row["month"]
         i = eom[m]
         z = by_month[m]
@@ -1041,7 +1041,7 @@ def build_v2(
                 f,
             ]
         )
-    out["person_day"] = {
+    out["agg_traffic_person_daily"] = {
         "base_date": from_date.isoformat(),
         "cols": ["pk", "d", "c", "p", "m", "f"],
         "codes": codes,
@@ -1062,7 +1062,7 @@ def contract_marts(
     plan_at,
     subs: dict[int, tuple[int, int | None]],
 ) -> dict:
-    """monthly_contract · contract_cohort · subscription_cohort 샘플을 만든다.
+    """agg_venue_contract_monthly · coh_venue_contract_monthly · coh_member_subscription_monthly 샘플을 만든다.
 
     월초 = 그 달 1일 직전 날의 상태(데이터 시작 전이면 0), 월말 = 그 달 마지막 날(기준일이 먼저면 기준일).
     플랜별 행의 업·다운그레이드와 MRR 증감은 변경 전 플랜에 귀속한다. 코호트는 월말이 기준일 이하인 경과 월만 낸다.
@@ -1150,9 +1150,9 @@ def contract_marts(
         return out
 
     return {
-        "monthly_contract": mc,
-        "contract_cohort": cohorts([(c["start"], c["end"], c) for c in contracts], True),
-        "subscription_cohort": cohorts([(s0, e, None) for s0, e in subs.values()], False),
+        "agg_venue_contract_monthly": mc,
+        "coh_venue_contract_monthly": cohorts([(c["start"], c["end"], c) for c in contracts], True),
+        "coh_member_subscription_monthly": cohorts([(s0, e, None) for s0, e in subs.values()], False),
     }
 
 

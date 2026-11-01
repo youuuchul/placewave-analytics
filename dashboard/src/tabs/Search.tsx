@@ -16,8 +16,8 @@ const KEYS = SEARCH_KEYS
 
 function Quality({ data, s, range, rows }: TabProps & { rows: DailySearch[] }) {
   const seg = segFilter(s)
-  const pdL = useTable(data, 'person_day')
-  const qL = useTable(data, 'daily_query')
+  const pdL = useTable(data, 'agg_traffic_person_daily')
+  const qL = useTable(data, 'lst_search_query_daily')
   const pd = ready(pdL)
   const pw = waitOf(pdL)
   const segRows = useMemo(() => rows.filter(seg), [rows, s.ch, s.pf, s.ms])
@@ -45,7 +45,7 @@ function Quality({ data, s, range, rows }: TabProps & { rows: DailySearch[] }) {
 
   const venueHint = useMemo(() => {
     const m = new Map<string, { name: string; views: number; n: number }>()
-    for (const v of data.venue_registry ?? []) {
+    for (const v of data.lst_venue_snapshot ?? []) {
       const k = v.name.split(' ')[0].toLowerCase()
       const z = m.get(k)
       if (!z) m.set(k, { name: v.name, views: v.detail_viewers_28d, n: 1 })
@@ -186,7 +186,7 @@ function Quality({ data, s, range, rows }: TabProps & { rows: DailySearch[] }) {
 }
 
 export default function Search(p: TabProps) {
-  const l = useTable(p.data, 'daily_search')
+  const l = useTable(p.data, 'agg_search_daily')
   const rows = ready(l)
   if (!rows)
     return (

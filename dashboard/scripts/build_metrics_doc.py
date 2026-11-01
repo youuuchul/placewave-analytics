@@ -48,7 +48,7 @@ def render(spec: dict) -> str:
         " 이 파일을 직접 고치지 않는다.",
         "",
         "마트 열 기준 정의. 비율은 마트에 저장하지 않고 분자·분모 열을 화면에서 나눈다"
-        "(예외: 화면 계약상 `monthly_summary.w1_retention`). 산식의 원본은 `bigquery/sql/` 의 마트 생성 SQL 이며,"
+        "(예외: 화면 계약상 `agg_summary_monthly.w1_retention`). 산식의 원본은 `bigquery/sql/` 의 마트 생성 SQL 이며,"
         " 이 문서는 그 열을 가리킨다. 대시보드의 `지표 가이드` 페이지와 타일 이름 옆 `?` 가 같은 원본을 보여준다.",
         "",
         f"지표 {len(spec['metrics'])}개 · 탭 {sum(not t.get('report') for t in spec['tabs'])}개.",

@@ -1,6 +1,6 @@
 """Placewave 순위 모델(LightGBM LambdaRank) 학습 · 오프라인 평가 · 산출물 내보내기.
 
-입력(BigQuery SELECT, scripts/bq.sh): staging.ml_ranker_pairs · dim_venue · dim_event · int_search
+입력(BigQuery SELECT, scripts/bq.sh): staging.int_ranker_train_pair · dim_venue · dim_event · int_search_request
 출력:
     data/model/ml_query_parse.csv       → raw.ml_query_parse     검색어별 해석 결과(정식 이름·의도 유형·v1 일치)
     data/model/ml_ranker_scores.csv     → raw.ml_ranker_scores   (검색어, 후보) 교차 검증 묶음 밖 점수
@@ -68,12 +68,12 @@ METHODS = ("popularity", "model")  # 기존 정렬(키워드 일치 뒤 인기�
 
 QUERIES = {
     "pairs": """SELECT query_norm, item_type, item_id, venue_id, label, n_labels, fold, popularity
-                FROM staging.ml_ranker_pairs ORDER BY query_norm, item_type, item_id""",
+                FROM staging.int_ranker_train_pair ORDER BY query_norm, item_type, item_id""",
     "venues": """SELECT venue_id, venue_name, region, genre, venue_type, lat, lng
                  FROM staging.dim_venue ORDER BY venue_id""",
     "events": """SELECT event_id, venue_id, event_type FROM staging.dim_event ORDER BY event_id""",
     "searches": """SELECT query_norm, MIN(query_intent) AS query_intent, COUNT(DISTINCT query_intent) AS n
-                   FROM staging.int_search
+                   FROM staging.int_search_request
                    WHERE kst_date BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
                    GROUP BY 1 ORDER BY 1""",
 }
@@ -141,7 +141,7 @@ def rankings(rows: list[dict], score: dict[int, float]) -> dict[str, dict[int, i
     """방식별 순위(1부터). 결과가 없는 방식은 None.
 
     popularity = 기존 정렬(정식 이름과 같을 때만 결과, 인기순), model = 새 해석으로 결과가 있으면 모델 점수순.
-    동점은 (item_type, item_id) 오름차순. marts.ranker_eval 과 같은 규칙이다.
+    동점은 (item_type, item_id) 오름차순. marts.ml_ranker_pair_eval 과 같은 규칙이다.
     """
     out: dict[str, dict[int, int | None]] = {m: {} for m in METHODS}
     by_q: dict[str, list[int]] = defaultdict(list)

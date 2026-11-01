@@ -151,10 +151,10 @@ export default function D1({ queries }: { queries: DailyQuery[] }) {
 
       <Block title="데이터셋 구성">
         <Dataset
-          path={['raw.search_log', 'staging.int_search', 'marts.daily_query']}
+          path={['raw.search_log', 'staging.int_search_request', 'marts.lst_search_query_daily']}
           grain={
             <>
-              <span className="font-mono text-[12.5px]">daily_query</span> 일 × 검색어 × 세그먼트 3축
+              <span className="font-mono text-[12.5px]">lst_search_query_daily</span> 일 × 검색어 × 세그먼트 3축
             </>
           }
           measures={[

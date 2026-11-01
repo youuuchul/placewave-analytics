@@ -122,7 +122,7 @@ function Chips({ value, empty, onChange }: { value: string[]; empty: Set<string>
 }
 
 function Audience({ data, s, set, range }: TabProps) {
-  const all = data.weekly_audience_funnel ?? []
+  const all = data.agg_funnel_audience_weekly ?? []
   const seg = segFilter(s)
   const weeks = useMemo(() => weeksIn(range, all.map((r) => r.week_start)), [all, range.from, range.to])
   const rows = useMemo(() => {
@@ -210,7 +210,7 @@ function Audience({ data, s, set, range }: TabProps) {
 }
 
 function Paths({ data, s, range }: TabProps) {
-  const pathL = useTable(data, 'weekly_path')
+  const pathL = useTable(data, 'agg_funnel_path_weekly')
   const all = ready(pathL) ?? []
   const seg = segFilter(s)
   const weeks = useMemo(() => weeksIn(range, all.map((r) => r.week_start)), [all, range.from, range.to])
@@ -270,9 +270,9 @@ function Paths({ data, s, range }: TabProps) {
 export default function FunnelTab(p: TabProps) {
   const { data, s, range } = p
   const seg = segFilter(s)
-  const f = useMemo(() => data.funnel_daily.filter(seg), [data, s.ch, s.pf, s.ms])
-  const pdL = useTable(data, 'person_day')
-  const hourL = useTable(data, 'hourly_metrics')
+  const f = useMemo(() => data.agg_funnel_daily.filter(seg), [data, s.ch, s.pf, s.ms])
+  const pdL = useTable(data, 'agg_traffic_person_daily')
+  const hourL = useTable(data, 'agg_traffic_hourly')
   const pd = ready(pdL)
   const pw = waitOf(pdL)
   const hw = waitOf(hourL)
@@ -302,7 +302,7 @@ export default function FunnelTab(p: TabProps) {
       if (a != null && b != null && Math.abs(a - b) > Math.abs(moved.v)) moved = { i, v: a - b }
     }
 
-  const m = useMemo(() => data.daily_metrics.filter(seg), [data, s.ch, s.pf, s.ms])
+  const m = useMemo(() => data.agg_traffic_daily.filter(seg), [data, s.ch, s.pf, s.ms])
   const explore = (from: string, to: string) => {
     if (!pd) {
       let persons = 0

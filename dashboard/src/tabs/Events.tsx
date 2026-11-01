@@ -14,12 +14,12 @@ import type { DailyEvent } from '../lib/types'
 
 function Flow({ data, s, range }: TabProps) {
   const seg = segFilter(s)
-  const m = useMemo(() => data.daily_metrics.filter(seg), [data, s.ch, s.pf, s.ms])
+  const m = useMemo(() => data.agg_traffic_daily.filter(seg), [data, s.ch, s.pf, s.ms])
   const keys = ['detail_viewers', 'apply_viewers', 'applies', 'payers', 'pay_count', 'pay_amount', 'cancels'] as const
   const cur = sum(inRange(m, range.from, range.to), [...keys])
   const prev = sum(inRange(m, range.prevFrom, range.prevTo), [...keys])
-  const pdL = useTable(data, 'person_day')
-  const hourL = useTable(data, 'hourly_metrics', range.oneDay)
+  const pdL = useTable(data, 'agg_traffic_person_daily')
+  const hourL = useTable(data, 'agg_traffic_hourly', range.oneDay)
   const pd = ready(pdL)
   const pw = waitOf(pdL)
   const people = (from: string, to: string, t: typeof cur) => {
@@ -117,7 +117,7 @@ interface EventRow {
 }
 
 function EventList({ data, s, range }: TabProps) {
-  const evL = useTable(data, 'daily_event')
+  const evL = useTable(data, 'lst_event_daily')
   const ev = ready(evL) ?? NO_EVENTS
   const ew = waitOf(evL)
   const rows = useMemo(

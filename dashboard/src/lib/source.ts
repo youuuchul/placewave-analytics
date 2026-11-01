@@ -38,7 +38,7 @@ async function loadPersonDay(bin: string, gz: string | undefined, metaFile: stri
       ? get(gz).then((r) => r.arrayBuffer()).then(gunzip)
       : get(bin).then((r) => r.arrayBuffer())
   const [buf, meta] = await Promise.all([body, get(metaFile).then((r) => r.json())])
-  if (buf.byteLength !== meta.rows * 8) throw new Error(`person_day 크기 불일치 ${buf.byteLength} ≠ ${meta.rows * 8}`)
+  if (buf.byteLength !== meta.rows * 8) throw new Error(`agg_traffic_person_daily 크기 불일치 ${buf.byteLength} ≠ ${meta.rows * 8}`)
   return { base_date: meta.base_date, codes: meta.codes, n: meta.rows, w: new Uint32Array(buf) }
 }
 
@@ -58,7 +58,7 @@ function start(data: Data, key: LazyKey, file: string): Promise<void> {
   if (!p) {
     const meta = data.files.person_day_meta
     const job = withRetry<unknown>(() =>
-      key === 'person_day' && meta ? loadPersonDay(file, data.files.person_day_gz, meta) : get(file).then((r) => r.json()),
+      key === 'agg_traffic_person_daily' && meta ? loadPersonDay(file, data.files.person_day_gz, meta) : get(file).then((r) => r.json()),
     )
     p = job.then(
       (value) => void settled.set(file, { state: 'ready', value }),

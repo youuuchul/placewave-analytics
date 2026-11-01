@@ -34,7 +34,7 @@ export interface PersonRow {
 }
 
 /**
- * person_day.bin 한 행의 비트 배치(extract.py PD_BITS 와 같다).
+ * agg_traffic_person_daily.bin 한 행의 비트 배치(extract.py PD_BITS 와 같다).
  * w0 = pk(0..19) | d(20..28) | c(29) | p(30..31), w1 = m(0) | f(1..16).
  */
 export const pdKey = (w0: number) => w0 & 0xfffff
@@ -70,7 +70,7 @@ export function pdSpan(pd: PersonDay, lo: number, hi: number): [number, number] 
  *   - 'day': 그날 행의 값. 한 사람이 기간 중 여러 값을 가지면 양쪽에 모두 세어진다.
  *
  * Args:
- *   pd: person_day.bin 을 읽은 것.
+ *   pd: agg_traffic_person_daily.bin 을 읽은 것.
  *   from: 기간 시작일(YYYY-MM-DD).
  *   to: 기간 끝일.
  *   flag: 비트 플래그(F 의 값).

@@ -263,7 +263,7 @@ export const EXP_METRICS = {
   apply: {
     id: 'apply',
     label: '검색 세션 신청 전환',
-    num: (r) => bit(r.session_applied),
+    num: (r) => bit(r.did_session_apply),
     den: (r) => bit(r.is_session_first),
     fmt: (v) => `${(v * 100).toFixed(2)}%`,
     diff: (v) => `${sign((v * 100).toFixed(2))}%p`,

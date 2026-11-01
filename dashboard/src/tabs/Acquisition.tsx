@@ -23,7 +23,7 @@ interface ChannelRow {
 
 function Channels({ data, s, range }: TabProps) {
   const seg = segFilter(s)
-  const cL = useTable(data, 'daily_channel')
+  const cL = useTable(data, 'agg_traffic_channel_daily')
   const w = waitOf(cL)
   const c = useMemo(() => (ready(cL) ?? []).filter(seg), [cL, s.ch, s.pf, s.ms])
   const keys = ['sessions', 'persons', 'new_persons', 'signups', 'applies', 'pay_amount'] as const
@@ -160,7 +160,7 @@ const AD_KEYS = [
 
 function Campaigns({ data, s, set, range }: TabProps) {
   const spans = useMemo(() => campaignSpans(data), [data])
-  const inR = inRange(data.daily_ad, range.from, range.to)
+  const inR = inRange(data.agg_ads_campaign_daily, range.from, range.to)
   const sel = s.camp && spans.has(s.camp) ? s.camp : ''
   const rows = sel ? inR.filter((r) => r.campaign_id === sel) : inR
   const t = sum(rows, [...AD_KEYS])
