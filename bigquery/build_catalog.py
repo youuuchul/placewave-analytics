@@ -613,6 +613,8 @@ def render(tables: dict[str, Table], checks, steps, build, recon, offline: bool)
         w("| 단계 | 표 | run | 종료 | 초 | 행 | 처리 바이트 | 상태 |")
         w("|---|---|---|---|---:|---:|---:|---|")
         for r in build:
+            if "." in r["step_name"] and r["step_name"] not in tables:
+                continue
             w(
                 f"| {r['step']} | {r['step_name']} | {r['run_id']} | {r['ended_kst']} | {r['sec']} "
                 f"| {int(r['rows_out'] or 0):,} | {int(r['bytes_processed'] or 0):,} | {r['status']} |"

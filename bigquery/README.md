@@ -56,19 +56,19 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 
 | 표 | 1행 | 키 | 파티션 / 클러스터 | 원천 | 소비 | 검사 | 파일 |
 |---|---|---|---|---|---|---|---|
-| **map_traffic_channel**<br>채널 3단계 매핑 | (source, medium) 1쌍 | (source, medium) | 없음 / 없음 | raw.ga4_events.traffic_source (관측된 쌍 전부) | staging.int_traffic_session (세션 라스트클릭 채널 — 채널·광고 마트는 이 열을 쓴다) |  | [01_map_traffic_channel.sql](sql/01_map_traffic_channel.sql) |
 | **map_revenue_fee_rate**<br>공간 등급별 거래 수수료율 | 수수료 등급 1개 | fee_tier | 없음 / 없음 | 없음 (이 파일의 상수) | staging.fct_order (티켓 수수료) |  | [01_map_revenue_fee_rate.sql](sql/01_map_revenue_fee_rate.sql) |
+| **map_traffic_channel**<br>채널 3단계 매핑 | (source, medium) 1쌍 | (source, medium) | 없음 / 없음 | raw.ga4_events.traffic_source (관측된 쌍 전부) | staging.int_traffic_session (세션 라스트클릭 채널 — 채널·광고 마트는 이 열을 쓴다) |  | [01_map_traffic_channel.sql](sql/01_map_traffic_channel.sql) |
 | **fct_traffic_event**<br>정제 이벤트 | 이벤트 1건 | (client_id, session_id, event_at, event_name) | kst_date / event_name, client_id | raw.ga4_events | staging.int_traffic_session·int_search_request, marts.lst_event_daily·lst_venue_daily·agg_funnel_path_weekly·lst_venue_snapshot, ops.reconciliation | C1a·C1b·C2·I3 | [02_fct_traffic_event.sql](sql/02_fct_traffic_event.sql) |
 | **int_traffic_session**<br>세션 판정 단일 원본 | 세션 1건 | (client_id, session_id) | session_date / person_id | staging.fct_traffic_event, staging.map_traffic_channel | staging.int_traffic_person_day·dim_member·int_search_request, marts.agg_traffic_hourly·agg_traffic_channel_daily·agg_ads_campaign_daily·lst_event_daily·lst_venue_daily·agg_summary_monthly·agg_funnel_audience_weekly·agg_funnel_path_weekly·lst_venue_snapshot, ops.reconciliation | I1·I2·R7·R8 | [03_int_traffic_session.sql](sql/03_int_traffic_session.sql) |
 | **dim_member_subscription**<br>소비자 구독 차원 | 구독 1건 | subscription_id | 없음 / member_id | raw.db_subscriptions, raw.db_payments (구독 결제 집계) | staging.int_traffic_person_day, marts.agg_member_subscription_daily·coh_member_subscription_monthly |  | [04_dim_member_subscription.sql](sql/04_dim_member_subscription.sql) |
 | **int_traffic_person_day**<br>사람 × 일 중간 표 | 사람 × 일(KST, 세션 시작일) | (person_id, kst_date) | kst_date / channel1, device_platform, member_seg | staging.int_traffic_session·dim_member_subscription (그날 활성 구독), raw.db_members (가입일) | staging.int_search_request, marts.agg_traffic_daily·agg_funnel_daily·coh_traffic_weekly·coh_traffic_monthly·agg_traffic_weekly·agg_summary_monthly, marts.agg_traffic_channel_daily·agg_traffic_hourly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily, ops.reconciliation | R3 | [04_int_traffic_person_day.sql](sql/04_int_traffic_person_day.sql) |
 | **dim_member**<br>회원 차원 | 회원 1명 | member_id | 없음 / member_id | raw.db_members (속성의 진실), staging.int_traffic_session (첫 유입·첫 방문을 로그에서 역산) | marts.coh_traffic_weekly·coh_traffic_monthly·agg_traffic_weekly·agg_summary_monthly·agg_funnel_audience_weekly·agg_funnel_path_weekly (가입일), 회원 탭 분포, 애드혹 분석 |  | [05_dim_member.sql](sql/05_dim_member.sql) |
-| **ad_spend**<br>광고 집행 정리 | 캠페인 × 일(KST) | (campaign_id, kst_date) | kst_date / campaign_id | raw.ads_spend | marts.agg_ads_campaign_daily·agg_summary_monthly (월 광고비), ops.reconciliation (집행일) |  | [06_fct_ads_spend.sql](sql/06_fct_ads_spend.sql) |
-| **dim_venue_contract**<br>공간 파트너 계약 차원 | 계약 1건 | contract_id | 없음 / venue_id | raw.db_venue_contracts | staging.fct_venue_contract_change·int_venue_contract_day·dim_venue, marts.agg_venue_district_daily·agg_venue_contract_monthly·coh_venue_contract_monthly, ops.reconciliation |  | [06_dim_venue_contract.sql](sql/06_dim_venue_contract.sql) |
-| **fct_venue_contract_change**<br>파트너 계약 요금제 변경 이력 | 요금제 변경 1건 | change_id | 없음 / contract_id | raw.db_venue_contract_changes, staging.dim_venue_contract (계약 기간) | staging.int_venue_contract_day, marts.agg_venue_contract_monthly |  | [06_fct_venue_contract_change.sql](sql/06_fct_venue_contract_change.sql) |
 | **dim_event**<br>행사 차원 | 행사 1건 | event_id | 없음 / event_id | raw.db_events, raw.db_venues, staging.fct_order | marts.lst_event_daily·lst_venue_snapshot (행사 속성·365일 개최 행사), 행사 리스트, staging.int_ranker_train_pair, raw.ml_ranker_scores·ml_ranker_features (순위 모델 피처) |  | [06_dim_event.sql](sql/06_dim_event.sql) |
 | **dim_venue**<br>공간 차원 | 공간 1곳 | venue_id | 없음 / 없음 | raw.db_venues, raw.db_events, staging.dim_venue_contract, staging.int_venue_contract_day (그 계약의 마지막 활성일 요금제) | marts.lst_venue_daily·agg_venue_district_daily·lst_venue_snapshot (공간 속성), raw.ml_query_parse·ml_ranker_scores·ml_ranker_features (공간명 해석·순위 모델 피처) |  | [06_dim_venue.sql](sql/06_dim_venue.sql) |
+| **dim_venue_contract**<br>공간 파트너 계약 차원 | 계약 1건 | contract_id | 없음 / venue_id | raw.db_venue_contracts | staging.fct_venue_contract_change·int_venue_contract_day·dim_venue, marts.agg_venue_district_daily·agg_venue_contract_monthly·coh_venue_contract_monthly, ops.reconciliation |  | [06_dim_venue_contract.sql](sql/06_dim_venue_contract.sql) |
+| **fct_ads_spend**<br>광고 집행 정리 | 캠페인 × 일(KST) | (campaign_id, kst_date) | kst_date / campaign_id | raw.ads_spend | marts.agg_ads_campaign_daily·agg_summary_monthly (월 광고비), ops.reconciliation (집행일) |  | [06_fct_ads_spend.sql](sql/06_fct_ads_spend.sql) |
 | **fct_order**<br>주문 원장 정리 (티켓 신청 + 구독 결제) | 주문 1건 = 티켓 신청 1건(kind ticket) 또는 구독 결제 1건(kind subscription) | order_id | applied_date / kind, event_id | raw.db_applications, raw.db_payments, raw.db_events, staging.int_venue_contract_day (개최일 공간 요금제 → 수수료 등급), staging.map_revenue_fee_rate (등급별 수수료율) | staging.dim_event·int_ranker_train_pair, marts.lst_event_daily·lst_venue_daily·agg_summary_monthly·agg_revenue_daily·agg_member_subscription_daily·lst_venue_snapshot, ops.reconciliation | R5·R6·I4·C9·C14 | [06_fct_order.sql](sql/06_fct_order.sql) |
+| **fct_venue_contract_change**<br>파트너 계약 요금제 변경 이력 | 요금제 변경 1건 | change_id | 없음 / contract_id | raw.db_venue_contract_changes, staging.dim_venue_contract (계약 기간) | staging.int_venue_contract_day, marts.agg_venue_contract_monthly |  | [06_fct_venue_contract_change.sql](sql/06_fct_venue_contract_change.sql) |
 | **int_venue_contract_day**<br>파트너 계약 활성일 (요금제 변경 반영) | 계약 × 활성일(KST) | (contract_id, kst_date) | kst_date / venue_id | staging.dim_venue_contract (계약 기간), staging.fct_venue_contract_change (요금제 변경) | staging.fct_order·dim_venue, marts.agg_revenue_daily·agg_venue_district_daily·agg_venue_contract_monthly·coh_venue_contract_monthly |  | [06_int_venue_contract_day.sql](sql/06_int_venue_contract_day.sql) |
 | **int_eval_label**<br>평가 라벨 단일 원본 | 라벨 1건 | label_id | kst_date / batch_id, rater_id | raw.eval_labels·eval_tasks·eval_batches·eval_raters | marts.agg_eval_ops_weekly·lst_eval_rater_weekly·lst_eval_batch_weekly, staging.int_ranker_train_pair, ops.reconciliation | C18·C19·I7 | [07_int_eval_label.sql](sql/07_int_eval_label.sql) |
 | **int_search_request**<br>검색 요청 단일 원본 (서버 요청 로그 + 서버 클릭 로그) | 서버 검색 요청 1건 | request_id | kst_date / query_norm | raw.search_log·search_click_log, staging.fct_traffic_event·int_traffic_session·int_traffic_person_day | marts.agg_search_daily·lst_search_query_daily·exp_search_ranker_request·ml_ranker_query_eval, raw.ml_query_parse, ops.reconciliation | C16·C17·C21·R12·I5·I6·I9 | [07_int_search_request.sql](sql/07_int_search_request.sql) |
@@ -78,36 +78,36 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 
 | 표 | 1행 | 키 | 파티션 / 클러스터 | 원천 | 소비 | 검사 | 파일 |
 |---|---|---|---|---|---|---|---|
-| **coh_venue_contract_monthly**<br>파트너 계약 시작 월 코호트 유지 | 코호트 월(계약 시작 월) × 경과 월(0~12) | (cohort_month, month_offset) | DATE_TRUNC(cohort_month, MONTH) / 없음 | staging.dim_venue_contract (시작일·스냅샷 기준일), staging.int_venue_contract_day (확인일 활성·요금) | 공간 탭 계약 코호트 히트맵 |  | [coh_venue_contract_monthly.sql](sql/marts/coh_venue_contract_monthly.sql) |
 | **agg_ads_campaign_daily**<br>광고 성과 마트 | 일(KST) × 캠페인 | (kst_date, campaign_id) | kst_date / campaign_id | staging.fct_ads_spend (집행), staging.int_traffic_session (광고 세션 = 세션 라스트클릭 channel1 paid, campaign 일치) | 유입·광고 탭 캠페인 보기 — 집행(지출·노출·클릭) → 유입(세션·방문자·활성 방문자) → 행동(가입·신청·결제). CTR·CAC·ROAS 는 화면에서 나눈다 |  | [agg_ads_campaign_daily.sql](sql/marts/agg_ads_campaign_daily.sql) |
-| **agg_traffic_channel_daily**<br>세션 채널 마트 | 일(KST) × 세션 채널 3단계 × device_platform × member_seg | 이 여섯 열 | kst_date / channel2, device_platform, member_seg | staging.int_traffic_session (세션 라스트클릭 채널), staging.int_traffic_person_day (기기·회원 세그먼트) | 유입·광고 탭 채널 보기. 광고 세션 비중 = channel1 = 'paid' 의 sessions / 전체 sessions. ops.reconciliation | C5 | [agg_traffic_channel_daily.sql](sql/marts/agg_traffic_channel_daily.sql) |
-| **lst_event_daily**<br>행사별 일 마트 (리스트 집계) | 일(KST) × 행사 | (kst_date, event_id) | kst_date / event_id | staging.fct_traffic_event·int_traffic_session (조회 흐름, 세션 시작일·사람 단위), staging.fct_order (원장, 신청일 기준), staging.dim_event (속성) | 행사 리스트, 행사 결제 퍼널 (상세 조회 → 신청 화면 → 신청 → 결제), ops.reconciliation. 세그먼트 축 없음 |  | [lst_event_daily.sql](sql/marts/lst_event_daily.sql) |
-| **agg_traffic_daily**<br>일 지표 마트 | 일(KST) × channel1 × device_platform × member_seg | 이 네 열 | kst_date / channel1, device_platform, member_seg | staging.int_traffic_person_day | 개요·퍼널·행사·결제(흐름 보기)·회원(회원·구독 보기) 탭 스코어보드와 추이. 세그먼트 조합의 합 = 전체. ops.reconciliation | C3·R4 | [agg_traffic_daily.sql](sql/marts/agg_traffic_daily.sql) |
-| **lst_search_query_daily**<br>검색어별 일 집계 | 일(KST) × query_norm × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / query_norm | staging.int_search_request, raw.eval_queries | 검색 탭 실패 검색어 표, 보고서 실패 검색어 발견·재색인 회귀 |  | [lst_search_query_daily.sql](sql/marts/lst_search_query_daily.sql) |
+| **agg_eval_ops_weekly**<br>평가 운영 주간 마트 | 주(월요일 시작) × requester × rater_group × guideline_version | 이 네 열 | week_start / requester | staging.int_eval_label | 보고서 라벨링 운영 단계 스코어보드·추이, 평가 지침 개정 단계 전·후 비교. ops.reconciliation | C18·C19 | [agg_eval_ops_weekly.sql](sql/marts/agg_eval_ops_weekly.sql) |
+| **agg_funnel_audience_weekly**<br>오디언스별 주간 퍼널 마트 | 주(월요일 시작) × 오디언스 × 단계 × channel1 × device_platform × member_seg | 이 여섯 열 | week_start / audience_id, step_order, channel1, device_platform | staging.int_traffic_person_day, staging.int_traffic_session (광고 유입 판정), staging.dim_member (가입일) | 퍼널 탭 드릴다운 '오디언스별 퍼널' — 오디언스 × 단계 도달률 표, 선택 오디언스의 주별 전환율 추이. ops.reconciliation | C6 | [agg_funnel_audience_weekly.sql](sql/marts/agg_funnel_audience_weekly.sql) |
+| **agg_funnel_daily**<br>일 방문 퍼널 마트 | 일(KST) × 단계 × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / step_order, channel1, device_platform, member_seg | staging.int_traffic_person_day | 퍼널 탭 방문 퍼널 5단계(사람 단위 agg_traffic_person_daily 가 없을 때 폴백). 막대 = 첫 단계 대비 |  | [agg_funnel_daily.sql](sql/marts/agg_funnel_daily.sql) |
+| **agg_funnel_path_weekly**<br>주간 화면 경로 마트 (생키 다이어그램용) | 주(월요일 시작) × channel1 × device_platform × member_seg × 단계 × from 화면 × to 화면 | 이 일곱 열 | week_start / step, channel1, device_platform, member_seg | staging.fct_traffic_event (screen_view 순서), staging.int_traffic_session (세션 날짜·자동 로드·사람), staging.int_traffic_person_day (세그먼트), staging.dim_member (가입일) | 퍼널 탭 드릴다운 '경로 탐색' — 단계별 노드(화면)·링크(전이) 생키. ops.reconciliation | C7 | [agg_funnel_path_weekly.sql](sql/marts/agg_funnel_path_weekly.sql) |
+| **agg_member_subscription_daily**<br>구독 일 마트 | 일(KST) | kst_date | kst_date / 없음 | staging.dim_member_subscription (구독 원장), staging.fct_order (구독자의 티켓 결제, 결제일 기준) | 회원 탭 구독 보기 스코어보드·추이·구독자 결제 비교, 개요 기준일 구독자. marts.agg_summary_monthly, ops.reconciliation | C10 | [agg_member_subscription_daily.sql](sql/marts/agg_member_subscription_daily.sql) |
 | **agg_revenue_daily**<br>플랫폼 매출 종류별 일 마트 | 일(KST) × 매출 종류 × 수수료 등급(티켓만) | (kst_date, kind, fee_tier) | kst_date / kind | staging.fct_order (티켓·구독 결제, 결제일 기준), staging.int_venue_contract_day (파트너 플랜 활성일·요금) | 개요 플랫폼 매출 타일·매출 구성 추이, 행사·결제 탭 매출 구성, 공간 탭 파트너 부담률. marts.agg_summary_monthly, ops.reconciliation | C9·C14 | [agg_revenue_daily.sql](sql/marts/agg_revenue_daily.sql) |
 | **agg_search_daily**<br>검색 품질 일 마트 | 일(KST) × query_intent × ranker_version × channel1 × device_platform × member_seg | 이 여섯 열 | kst_date / query_intent, ranker_version | staging.int_search_request | 검색 탭 스코어보드·추이·의도 유형, 주간·월간 탭 주간 브리핑, 보고서 진행 점검·재색인 회귀. ops.reconciliation | C16·I8 | [agg_search_daily.sql](sql/marts/agg_search_daily.sql) |
-| **agg_member_subscription_daily**<br>구독 일 마트 | 일(KST) | kst_date | kst_date / 없음 | staging.dim_member_subscription (구독 원장), staging.fct_order (구독자의 티켓 결제, 결제일 기준) | 회원 탭 구독 보기 스코어보드·추이·구독자 결제 비교, 개요 기준일 구독자. marts.agg_summary_monthly, ops.reconciliation | C10 | [agg_member_subscription_daily.sql](sql/marts/agg_member_subscription_daily.sql) |
-| **lst_venue_daily**<br>공간별 일 마트 (리스트 집계) | 일(KST) × 공간 | (kst_date, venue_id) | kst_date / venue_id | staging.fct_traffic_event·int_traffic_session (공간 상세·리뷰 조회, 세션 시작일·사람 단위), staging.fct_order (그 공간 행사의 신청, 신청일 기준), staging.dim_venue | 공간 상위 N 표. 단위가 공간이므로 사람 세그먼트 축이 없다 |  | [lst_venue_daily.sql](sql/marts/lst_venue_daily.sql) |
-| **agg_venue_district_daily**<br>상권별 공간 등록·파트너 계약 일 마트 | 일(KST) × 상권 | (kst_date, region) | kst_date / region | staging.dim_venue (등록일·상권), staging.dim_venue_contract (계약 시작·종료), staging.int_venue_contract_day (활성일 요금제·요금) | 공간 탭 스코어보드·등록/파트너 누적 추이·상권별 표. marts.agg_summary_monthly, ops.reconciliation | C11·C15 | [agg_venue_district_daily.sql](sql/marts/agg_venue_district_daily.sql) |
-| **exp_search_ranker_request**<br>랭킹 A/B 실험 요청 단위 마트 | 서버 검색 요청 1건 (세션 시작일 2026-06-22 ~ 07-26) | request_id | kst_date / arm | staging.int_search_request | 보고서 실험 설계서(6/22~7/5 기준선)·진행 점검(6/29~7/12 실험 전 비교, 7/13~7/19 배정 점검)·결과 보고(7/13~7/26). ops.reconciliation | I9 | [exp_search_ranker_request.sql](sql/marts/exp_search_ranker_request.sql) |
-| **agg_funnel_daily**<br>일 방문 퍼널 마트 | 일(KST) × 단계 × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / step_order, channel1, device_platform, member_seg | staging.int_traffic_person_day | 퍼널 탭 방문 퍼널 5단계(사람 단위 agg_traffic_person_daily 가 없을 때 폴백). 막대 = 첫 단계 대비 |  | [agg_funnel_daily.sql](sql/marts/agg_funnel_daily.sql) |
-| **agg_traffic_hourly**<br>시간대 마트 | 일(KST) × 시(KST, 세션 시작 시) × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / channel1, device_platform, member_seg | staging.int_traffic_session (세션), staging.int_traffic_person_day (세그먼트: 사람 × 일) | 요일 × 시간대 세션 히트맵, 1일 선택 시 시간별 차트. 세그먼트 필터를 받아야 해서 축을 둔다 |  | [agg_traffic_hourly.sql](sql/marts/agg_traffic_hourly.sql) |
-| **coh_traffic_monthly**<br>월간 리텐션 코호트 | 코호트 월 × 경과 월 × member_seg | 이 세 열 | DATE_TRUNC(cohort_month, MONTH) / month_offset, member_seg | staging.int_traffic_person_day, staging.dim_member | 월 리텐션 표. 리텐션 = retained / cohort_size (화면에서 나눈다) |  | [coh_traffic_monthly.sql](sql/marts/coh_traffic_monthly.sql) |
-| **agg_venue_contract_monthly**<br>파트너 계약 월 흐름 (계약 수·플랜 MRR 다리) | 월(KST) × 요금제(basic / pro / all) | (month, plan) | DATE_TRUNC(month, MONTH) / plan | staging.dim_venue_contract (계약 시작·종료), staging.int_venue_contract_day (날짜별 요금제·요금), staging.fct_venue_contract_change (요금제 변경) | 공간 탭 ARPA·계약 월 해지율·매출 해지율·GRR·NRR, ops.reconciliation | C15 | [agg_venue_contract_monthly.sql](sql/marts/agg_venue_contract_monthly.sql) |
 | **agg_summary_monthly**<br>월간 브리핑 표 | 월(KST) | month | DATE_TRUNC(month, MONTH) / 없음 | staging.int_traffic_person_day (방문), staging.int_traffic_session (세션·채널), staging.dim_member (가입), staging.fct_order (원장), staging.fct_ads_spend (월 광고비), marts.coh_traffic_weekly·agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily (W1 리텐션·매출 구성·월말 구독자·월말 공간 — 같은 층 마트를 재사용해 정의를 한 곳에 둔다. 먼저 생성돼야 한다) | 주간·월간 탭 월간 보기의 브리핑 표. 비율은 분자·분모 열로 둔다. 예외: w1_retention 은 화면 계약상 비율(0~1)로도 둔다. 분자·분모는 w1_retained·w1_cohort_size |  | [agg_summary_monthly.sql](sql/marts/agg_summary_monthly.sql) |
+| **agg_traffic_channel_daily**<br>세션 채널 마트 | 일(KST) × 세션 채널 3단계 × device_platform × member_seg | 이 여섯 열 | kst_date / channel2, device_platform, member_seg | staging.int_traffic_session (세션 라스트클릭 채널), staging.int_traffic_person_day (기기·회원 세그먼트) | 유입·광고 탭 채널 보기. 광고 세션 비중 = channel1 = 'paid' 의 sessions / 전체 sessions. ops.reconciliation | C5 | [agg_traffic_channel_daily.sql](sql/marts/agg_traffic_channel_daily.sql) |
+| **agg_traffic_daily**<br>일 지표 마트 | 일(KST) × channel1 × device_platform × member_seg | 이 네 열 | kst_date / channel1, device_platform, member_seg | staging.int_traffic_person_day | 개요·퍼널·행사·결제(흐름 보기)·회원(회원·구독 보기) 탭 스코어보드와 추이. 세그먼트 조합의 합 = 전체. ops.reconciliation | C3·R4 | [agg_traffic_daily.sql](sql/marts/agg_traffic_daily.sql) |
+| **agg_traffic_hourly**<br>시간대 마트 | 일(KST) × 시(KST, 세션 시작 시) × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / channel1, device_platform, member_seg | staging.int_traffic_session (세션), staging.int_traffic_person_day (세그먼트: 사람 × 일) | 요일 × 시간대 세션 히트맵, 1일 선택 시 시간별 차트. 세그먼트 필터를 받아야 해서 축을 둔다 |  | [agg_traffic_hourly.sql](sql/marts/agg_traffic_hourly.sql) |
 | **agg_traffic_person_daily**<br>사람 × 일 행동 플래그 마트 (기간 고유 사람 수 계산용) | 사람 × 일(KST). 행동 플래그(비트 1~16384)가 하나도 없는 날(자동 로드만 있는 날)은 뺀다. 상태 비트 32768 만 있는 날도 뺀다 | (person_key, kst_date) | kst_date / person_key | staging.int_traffic_person_day | 대시보드 사람 지표 타일·분해·전기 대비(기간 고유 사람 수). ops.reconciliation | C8 | [agg_traffic_person_daily.sql](sql/marts/agg_traffic_person_daily.sql) |
-| **ml_ranker_pair_eval**<br>순위 모델 오프라인 평가 쌍 | 검색어 × 후보 1쌍 | (query_norm, item_type, item_id) | 없음 / 없음 | staging.int_ranker_train_pair (정답 등급·교차 검증 묶음·인기), raw.ml_query_parse (해석·v1 일치), raw.ml_ranker_scores (묶음 밖 모델 점수) | 보고서 랭킹 모델 설계·오프라인 평가(방식별 NDCG@10). ops.reconciliation | C23 | [ml_ranker_pair_eval.sql](sql/marts/ml_ranker_pair_eval.sql) |
-| **ml_ranker_feature**<br>순위 모델 피처 중요도 | 피처 1개 | (model_version, feature) | 없음 / 없음 | raw.ml_ranker_features (최종 모델 분할 이득) | 보고서 랭킹 모델 설계·오프라인 평가(피처 중요도). ops.reconciliation | I10 | [ml_ranker_feature.sql](sql/marts/ml_ranker_feature.sql) |
-| **ml_ranker_query_eval**<br>검색어 해석 오프라인 평가 (랭킹 A/B 설계서 기준선 2주) | 검색어 1개 (2026-06-22 ~ 07-05 요청에 나온 검색어) | query_norm | 없음 / 없음 | staging.int_search_request (기준선 2주 요청, 전부 기존 랭킹), raw.ml_query_parse (새 해석) | 보고서 랭킹 모델 설계·오프라인 평가(기존 0건 중 새 해석이 정식 이름에 연결하는 비율, 해석 뒤 예상 0건). ops.reconciliation | I11 | [ml_ranker_query_eval.sql](sql/marts/ml_ranker_query_eval.sql) |
-| **coh_member_subscription_monthly**<br>멤버십 구독 시작 월 코호트 유지 | 코호트 월(구독 시작 월) × 경과 월(0~9) | (cohort_month, month_offset) | DATE_TRUNC(cohort_month, MONTH) / 없음 | staging.dim_member_subscription (시작·종료일·스냅샷 기준일) | 회원 탭 구독 보기 코호트 히트맵 |  | [coh_member_subscription_monthly.sql](sql/marts/coh_member_subscription_monthly.sql) |
-| **lst_venue_snapshot**<br>공간 목록 (기준일 스냅샷, 리스트 집계) | 공간 1곳 | venue_id | 없음 / region | staging.dim_venue (속성·파트너 여부·요금제·계약일), staging.dim_event (개최 행사), staging.fct_order (티켓 매출), staging.fct_traffic_event·int_traffic_session (공간 상세 조회 사람) | 공간 탭 서울 분포 지도(좌표·28일 조회·파트너 여부)·상권별 표·파트너 공간 표, ops.reconciliation. 기간 필터를 받지 않는 기준일 고정 표 |  | [lst_venue_snapshot.sql](sql/marts/lst_venue_snapshot.sql) |
 | **agg_traffic_weekly**<br>주간 활동 마트 | 주(월요일 시작) × channel1 × device_platform × member_seg | 이 네 열 | week_start / channel1, device_platform, member_seg | staging.int_traffic_person_day, staging.dim_member (가입일) | 주간·월간 탭 주간 보기 — WAU·신규·재방문·주 2일+ 방문. 기간 필터 대신 주차 선택기로 본다. ops.reconciliation (C6·C7 기준값) |  | [agg_traffic_weekly.sql](sql/marts/agg_traffic_weekly.sql) |
-| **agg_funnel_audience_weekly**<br>오디언스별 주간 퍼널 마트 | 주(월요일 시작) × 오디언스 × 단계 × channel1 × device_platform × member_seg | 이 여섯 열 | week_start / audience_id, step_order, channel1, device_platform | staging.int_traffic_person_day, staging.int_traffic_session (광고 유입 판정), staging.dim_member (가입일) | 퍼널 탭 드릴다운 '오디언스별 퍼널' — 오디언스 × 단계 도달률 표, 선택 오디언스의 주별 전환율 추이. ops.reconciliation | C6 | [agg_funnel_audience_weekly.sql](sql/marts/agg_funnel_audience_weekly.sql) |
-| **lst_eval_batch_weekly**<br>배치 진척 주간 스냅샷 | 주(월요일 시작) × batch_id. 배치 생성 주부터 완료 주(또는 마지막 관측 주)까지 | (week_start, batch_id) | week_start / requester | staging.int_eval_label, raw.eval_batches | 보고서 라벨링 운영 단계 목표 대비 진척·마감 위험 배치·배치 표, 재색인 회귀 단계 대응 주 배치. ops.reconciliation | I7 | [lst_eval_batch_weekly.sql](sql/marts/lst_eval_batch_weekly.sql) |
+| **agg_venue_contract_monthly**<br>파트너 계약 월 흐름 (계약 수·플랜 MRR 다리) | 월(KST) × 요금제(basic / pro / all) | (month, plan) | DATE_TRUNC(month, MONTH) / plan | staging.dim_venue_contract (계약 시작·종료), staging.int_venue_contract_day (날짜별 요금제·요금), staging.fct_venue_contract_change (요금제 변경) | 공간 탭 ARPA·계약 월 해지율·매출 해지율·GRR·NRR, ops.reconciliation | C15 | [agg_venue_contract_monthly.sql](sql/marts/agg_venue_contract_monthly.sql) |
+| **agg_venue_district_daily**<br>상권별 공간 등록·파트너 계약 일 마트 | 일(KST) × 상권 | (kst_date, region) | kst_date / region | staging.dim_venue (등록일·상권), staging.dim_venue_contract (계약 시작·종료), staging.int_venue_contract_day (활성일 요금제·요금) | 공간 탭 스코어보드·등록/파트너 누적 추이·상권별 표. marts.agg_summary_monthly, ops.reconciliation | C11·C15 | [agg_venue_district_daily.sql](sql/marts/agg_venue_district_daily.sql) |
+| **coh_member_subscription_monthly**<br>멤버십 구독 시작 월 코호트 유지 | 코호트 월(구독 시작 월) × 경과 월(0~9) | (cohort_month, month_offset) | DATE_TRUNC(cohort_month, MONTH) / 없음 | staging.dim_member_subscription (시작·종료일·스냅샷 기준일) | 회원 탭 구독 보기 코호트 히트맵 |  | [coh_member_subscription_monthly.sql](sql/marts/coh_member_subscription_monthly.sql) |
+| **coh_traffic_monthly**<br>월간 리텐션 코호트 | 코호트 월 × 경과 월 × member_seg | 이 세 열 | DATE_TRUNC(cohort_month, MONTH) / month_offset, member_seg | staging.int_traffic_person_day, staging.dim_member | 월 리텐션 표. 리텐션 = retained / cohort_size (화면에서 나눈다) |  | [coh_traffic_monthly.sql](sql/marts/coh_traffic_monthly.sql) |
 | **coh_traffic_weekly**<br>주간 리텐션 코호트 | 코호트 주 × 경과 주 × channel1 × device_platform × member_seg | 이 다섯 열 | cohort_week / week_offset, channel1, device_platform, member_seg | staging.int_traffic_person_day (방문·첫 방문), staging.dim_member (가입일) | 회원 탭 리텐션 곡선, 주간·월간 탭 주간 보기 코호트 히트맵 W1~W12. 리텐션 = retained / cohort_size (화면에서 나눈다). marts.agg_summary_monthly (W1), ops.reconciliation | C4·R1·R2 | [coh_traffic_weekly.sql](sql/marts/coh_traffic_weekly.sql) |
-| **agg_eval_ops_weekly**<br>평가 운영 주간 마트 | 주(월요일 시작) × requester × rater_group × guideline_version | 이 네 열 | week_start / requester | staging.int_eval_label | 보고서 라벨링 운영 단계 스코어보드·추이, 평가 지침 개정 단계 전·후 비교. ops.reconciliation | C18·C19 | [agg_eval_ops_weekly.sql](sql/marts/agg_eval_ops_weekly.sql) |
-| **agg_funnel_path_weekly**<br>주간 화면 경로 마트 (생키 다이어그램용) | 주(월요일 시작) × channel1 × device_platform × member_seg × 단계 × from 화면 × to 화면 | 이 일곱 열 | week_start / step, channel1, device_platform, member_seg | staging.fct_traffic_event (screen_view 순서), staging.int_traffic_session (세션 날짜·자동 로드·사람), staging.int_traffic_person_day (세그먼트), staging.dim_member (가입일) | 퍼널 탭 드릴다운 '경로 탐색' — 단계별 노드(화면)·링크(전이) 생키. ops.reconciliation | C7 | [agg_funnel_path_weekly.sql](sql/marts/agg_funnel_path_weekly.sql) |
+| **coh_venue_contract_monthly**<br>파트너 계약 시작 월 코호트 유지 | 코호트 월(계약 시작 월) × 경과 월(0~12) | (cohort_month, month_offset) | DATE_TRUNC(cohort_month, MONTH) / 없음 | staging.dim_venue_contract (시작일·스냅샷 기준일), staging.int_venue_contract_day (확인일 활성·요금) | 공간 탭 계약 코호트 히트맵 |  | [coh_venue_contract_monthly.sql](sql/marts/coh_venue_contract_monthly.sql) |
+| **exp_search_ranker_request**<br>랭킹 A/B 실험 요청 단위 마트 | 서버 검색 요청 1건 (세션 시작일 2026-06-22 ~ 07-26) | request_id | kst_date / arm | staging.int_search_request | 보고서 실험 설계서(6/22~7/5 기준선)·진행 점검(6/29~7/12 실험 전 비교, 7/13~7/19 배정 점검)·결과 보고(7/13~7/26). ops.reconciliation | I9 | [exp_search_ranker_request.sql](sql/marts/exp_search_ranker_request.sql) |
+| **lst_eval_batch_weekly**<br>배치 진척 주간 스냅샷 | 주(월요일 시작) × batch_id. 배치 생성 주부터 완료 주(또는 마지막 관측 주)까지 | (week_start, batch_id) | week_start / requester | staging.int_eval_label, raw.eval_batches | 보고서 라벨링 운영 단계 목표 대비 진척·마감 위험 배치·배치 표, 재색인 회귀 단계 대응 주 배치. ops.reconciliation | I7 | [lst_eval_batch_weekly.sql](sql/marts/lst_eval_batch_weekly.sql) |
 | **lst_eval_rater_weekly**<br>평가자별 주간 집계 | 주(월요일 시작) × rater_id × requester | 이 세 열 | week_start / rater_id | staging.int_eval_label | 보고서 라벨링 운영 단계 활동 평가자·평가자 표·처리량 × 정확도 산점도·기준 미달 평가자, 평가 지침 개정 단계 |  | [lst_eval_rater_weekly.sql](sql/marts/lst_eval_rater_weekly.sql) |
+| **lst_event_daily**<br>행사별 일 마트 (리스트 집계) | 일(KST) × 행사 | (kst_date, event_id) | kst_date / event_id | staging.fct_traffic_event·int_traffic_session (조회 흐름, 세션 시작일·사람 단위), staging.fct_order (원장, 신청일 기준), staging.dim_event (속성) | 행사 리스트, 행사 결제 퍼널 (상세 조회 → 신청 화면 → 신청 → 결제), ops.reconciliation. 세그먼트 축 없음 |  | [lst_event_daily.sql](sql/marts/lst_event_daily.sql) |
+| **lst_search_query_daily**<br>검색어별 일 집계 | 일(KST) × query_norm × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / query_norm | staging.int_search_request, raw.eval_queries | 검색 탭 실패 검색어 표, 보고서 실패 검색어 발견·재색인 회귀 |  | [lst_search_query_daily.sql](sql/marts/lst_search_query_daily.sql) |
+| **lst_venue_daily**<br>공간별 일 마트 (리스트 집계) | 일(KST) × 공간 | (kst_date, venue_id) | kst_date / venue_id | staging.fct_traffic_event·int_traffic_session (공간 상세·리뷰 조회, 세션 시작일·사람 단위), staging.fct_order (그 공간 행사의 신청, 신청일 기준), staging.dim_venue | 공간 상위 N 표. 단위가 공간이므로 사람 세그먼트 축이 없다 |  | [lst_venue_daily.sql](sql/marts/lst_venue_daily.sql) |
+| **lst_venue_snapshot**<br>공간 목록 (기준일 스냅샷, 리스트 집계) | 공간 1곳 | venue_id | 없음 / region | staging.dim_venue (속성·파트너 여부·요금제·계약일), staging.dim_event (개최 행사), staging.fct_order (티켓 매출), staging.fct_traffic_event·int_traffic_session (공간 상세 조회 사람) | 공간 탭 서울 분포 지도(좌표·28일 조회·파트너 여부)·상권별 표·파트너 공간 표, ops.reconciliation. 기간 필터를 받지 않는 기준일 고정 표 |  | [lst_venue_snapshot.sql](sql/marts/lst_venue_snapshot.sql) |
+| **ml_ranker_feature**<br>순위 모델 피처 중요도 | 피처 1개 | (model_version, feature) | 없음 / 없음 | raw.ml_ranker_features (최종 모델 분할 이득) | 보고서 랭킹 모델 설계·오프라인 평가(피처 중요도). ops.reconciliation | I10 | [ml_ranker_feature.sql](sql/marts/ml_ranker_feature.sql) |
+| **ml_ranker_pair_eval**<br>순위 모델 오프라인 평가 쌍 | 검색어 × 후보 1쌍 | (query_norm, item_type, item_id) | 없음 / 없음 | staging.int_ranker_train_pair (정답 등급·교차 검증 묶음·인기), raw.ml_query_parse (해석·v1 일치), raw.ml_ranker_scores (묶음 밖 모델 점수) | 보고서 랭킹 모델 설계·오프라인 평가(방식별 NDCG@10). ops.reconciliation | C23 | [ml_ranker_pair_eval.sql](sql/marts/ml_ranker_pair_eval.sql) |
+| **ml_ranker_query_eval**<br>검색어 해석 오프라인 평가 (랭킹 A/B 설계서 기준선 2주) | 검색어 1개 (2026-06-22 ~ 07-05 요청에 나온 검색어) | query_norm | 없음 / 없음 | staging.int_search_request (기준선 2주 요청, 전부 기존 랭킹), raw.ml_query_parse (새 해석) | 보고서 랭킹 모델 설계·오프라인 평가(기존 0건 중 새 해석이 정식 이름에 연결하는 비율, 해석 뒤 예상 0건). ops.reconciliation | I11 | [ml_ranker_query_eval.sql](sql/marts/ml_ranker_query_eval.sql) |
 
 ### ops — 실행 기록·검사·신선도
 
@@ -115,7 +115,7 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 |---|---|---|---|---|---|---|---|
 | **build_log**<br>파이프라인 실행 기록 (없을 때만 만든다. 기록은 누적된다) | 실행 1회 × 단계(SQL 파일 1개) | (run_id, step, step_name) | DATE(started_at) / 없음 | load_all.sh 가 단계마다 1행 추가 | 파이프라인 상태 확인, bigquery/README.md 마지막 실행 요약 |  | [00_ops_tables.sql](sql/00_ops_tables.sql) |
 | **freshness**<br>표별 신선도 (전체 교체) | 표 1개 | (dataset_name, table_name) | 없음 / 없음 | 각 데이터셋 __TABLES__ (행 수·변경 시각), INFORMATION_SCHEMA.PARTITIONS (마지막 파티션) | 파이프라인 상태 확인 (화면 소비 없음) |  | [09_freshness.sql](sql/09_freshness.sql) |
-| **reconciliation**<br>대조·범위·무결성 검사 결과 (행 추가) | 실행 1회 × 검사 항목 | (run_id, check_id) | DATE(checked_at) / 없음 | raw.db_payments·db_applications·db_subscriptions·db_venues, staging.fct_traffic_event·int_traffic_session·int_traffic_person_day·fct_order·ad_spend·dim_venue_contract, marts.agg_traffic_daily·coh_traffic_weekly·agg_traffic_channel_daily·agg_traffic_weekly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily, marts.agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily·lst_event_daily·lst_venue_snapshot·agg_venue_contract_monthly, raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search_request·int_eval_label, marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly, staging.int_ranker_train_pair, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ml_ranker_pair_eval·ml_ranker_query_eval·ml_ranker_feature | load_all.sh 8단계(차단 검사가 하나라도 실패하면 exit 1), dashboard/scripts/extract.py(마지막 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출 거부) |  | [reconciliation.sql](checks/reconciliation.sql) |
+| **reconciliation**<br>대조·범위·무결성 검사 결과 (행 추가) | 실행 1회 × 검사 항목 | (run_id, check_id) | DATE(checked_at) / 없음 | raw.db_payments·db_applications·db_subscriptions·db_venues, staging.fct_traffic_event·int_traffic_session·int_traffic_person_day·fct_order·fct_ads_spend·dim_venue_contract, marts.agg_traffic_daily·coh_traffic_weekly·agg_traffic_channel_daily·agg_traffic_weekly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily, marts.agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily·lst_event_daily·lst_venue_snapshot·agg_venue_contract_monthly, raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search_request·int_eval_label, marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly, staging.int_ranker_train_pair, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ml_ranker_pair_eval·ml_ranker_query_eval·ml_ranker_feature | load_all.sh 8단계(차단 검사가 하나라도 실패하면 exit 1), dashboard/scripts/extract.py(마지막 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출 거부) |  | [reconciliation.sql](checks/reconciliation.sql) |
 
 ## 계보
 
@@ -146,55 +146,55 @@ flowchart LR
     raw_ml_ranker_features["ml_ranker_features"]
   end
   subgraph staging
-    staging_map_channel["map_traffic_channel"]
-    staging_map_fee_rate["map_revenue_fee_rate"]
-    staging_events_clean["fct_traffic_event"]
-    staging_int_session["int_traffic_session"]
-    staging_dim_subscription["dim_member_subscription"]
-    staging_int_person_day["int_traffic_person_day"]
+    staging_map_revenue_fee_rate["map_revenue_fee_rate"]
+    staging_map_traffic_channel["map_traffic_channel"]
+    staging_fct_traffic_event["fct_traffic_event"]
+    staging_int_traffic_session["int_traffic_session"]
+    staging_dim_member_subscription["dim_member_subscription"]
+    staging_int_traffic_person_day["int_traffic_person_day"]
     staging_dim_member["dim_member"]
-    staging_ad_spend["ad_spend"]
-    staging_dim_contract["dim_venue_contract"]
-    staging_dim_contract_change["fct_venue_contract_change"]
     staging_dim_event["dim_event"]
     staging_dim_venue["dim_venue"]
+    staging_dim_venue_contract["dim_venue_contract"]
+    staging_fct_ads_spend["fct_ads_spend"]
     staging_fct_order["fct_order"]
-    staging_int_contract_day["int_venue_contract_day"]
-    staging_int_label["int_eval_label"]
-    staging_int_search["int_search_request"]
-    staging_ml_ranker_pairs["int_ranker_train_pair"]
+    staging_fct_venue_contract_change["fct_venue_contract_change"]
+    staging_int_venue_contract_day["int_venue_contract_day"]
+    staging_int_eval_label["int_eval_label"]
+    staging_int_search_request["int_search_request"]
+    staging_int_ranker_train_pair["int_ranker_train_pair"]
   end
   subgraph marts
-    marts_contract_cohort["coh_venue_contract_monthly"]
-    marts_daily_ad["agg_ads_campaign_daily"]
-    marts_daily_channel["agg_traffic_channel_daily"]
-    marts_daily_event["lst_event_daily"]
-    marts_daily_metrics["agg_traffic_daily"]
-    marts_daily_query["lst_search_query_daily"]
-    marts_daily_revenue["agg_revenue_daily"]
-    marts_daily_search["agg_search_daily"]
-    marts_daily_subscription["agg_member_subscription_daily"]
-    marts_daily_venue["lst_venue_daily"]
-    marts_daily_venue_registry["agg_venue_district_daily"]
-    marts_exp_ranker_request["exp_search_ranker_request"]
-    marts_funnel_daily["agg_funnel_daily"]
-    marts_hourly_metrics["agg_traffic_hourly"]
-    marts_monthly_cohort["coh_traffic_monthly"]
-    marts_monthly_contract["agg_venue_contract_monthly"]
-    marts_monthly_summary["agg_summary_monthly"]
-    marts_person_day["agg_traffic_person_daily"]
-    marts_ranker_eval["ml_ranker_pair_eval"]
-    marts_ranker_feature["ml_ranker_feature"]
-    marts_ranker_query_eval["ml_ranker_query_eval"]
-    marts_subscription_cohort["coh_member_subscription_monthly"]
-    marts_venue_registry["lst_venue_snapshot"]
-    marts_weekly_activity["agg_traffic_weekly"]
-    marts_weekly_audience_funnel["agg_funnel_audience_weekly"]
-    marts_weekly_batch["lst_eval_batch_weekly"]
-    marts_weekly_cohort["coh_traffic_weekly"]
-    marts_weekly_eval_ops["agg_eval_ops_weekly"]
-    marts_weekly_path["agg_funnel_path_weekly"]
-    marts_weekly_rater["lst_eval_rater_weekly"]
+    marts_agg_ads_campaign_daily["agg_ads_campaign_daily"]
+    marts_agg_eval_ops_weekly["agg_eval_ops_weekly"]
+    marts_agg_funnel_audience_weekly["agg_funnel_audience_weekly"]
+    marts_agg_funnel_daily["agg_funnel_daily"]
+    marts_agg_funnel_path_weekly["agg_funnel_path_weekly"]
+    marts_agg_member_subscription_daily["agg_member_subscription_daily"]
+    marts_agg_revenue_daily["agg_revenue_daily"]
+    marts_agg_search_daily["agg_search_daily"]
+    marts_agg_summary_monthly["agg_summary_monthly"]
+    marts_agg_traffic_channel_daily["agg_traffic_channel_daily"]
+    marts_agg_traffic_daily["agg_traffic_daily"]
+    marts_agg_traffic_hourly["agg_traffic_hourly"]
+    marts_agg_traffic_person_daily["agg_traffic_person_daily"]
+    marts_agg_traffic_weekly["agg_traffic_weekly"]
+    marts_agg_venue_contract_monthly["agg_venue_contract_monthly"]
+    marts_agg_venue_district_daily["agg_venue_district_daily"]
+    marts_coh_member_subscription_monthly["coh_member_subscription_monthly"]
+    marts_coh_traffic_monthly["coh_traffic_monthly"]
+    marts_coh_traffic_weekly["coh_traffic_weekly"]
+    marts_coh_venue_contract_monthly["coh_venue_contract_monthly"]
+    marts_exp_search_ranker_request["exp_search_ranker_request"]
+    marts_lst_eval_batch_weekly["lst_eval_batch_weekly"]
+    marts_lst_eval_rater_weekly["lst_eval_rater_weekly"]
+    marts_lst_event_daily["lst_event_daily"]
+    marts_lst_search_query_daily["lst_search_query_daily"]
+    marts_lst_venue_daily["lst_venue_daily"]
+    marts_lst_venue_snapshot["lst_venue_snapshot"]
+    marts_ml_ranker_feature["ml_ranker_feature"]
+    marts_ml_ranker_pair_eval["ml_ranker_pair_eval"]
+    marts_ml_ranker_query_eval["ml_ranker_query_eval"]
   end
   subgraph ops
     ops_build_log["build_log"]
@@ -202,126 +202,126 @@ flowchart LR
     ops_reconciliation["reconciliation"]
   end
   staging_dim_venue --> raw_ml_query_parse
-  staging_int_search --> raw_ml_query_parse
-  staging_ml_ranker_pairs --> raw_ml_query_parse
+  staging_int_ranker_train_pair --> raw_ml_query_parse
+  staging_int_search_request --> raw_ml_query_parse
   staging_dim_event --> raw_ml_ranker_scores
   staging_dim_venue --> raw_ml_ranker_scores
-  staging_ml_ranker_pairs --> raw_ml_ranker_scores
+  staging_int_ranker_train_pair --> raw_ml_ranker_scores
   staging_dim_event --> raw_ml_ranker_features
   staging_dim_venue --> raw_ml_ranker_features
-  staging_ml_ranker_pairs --> raw_ml_ranker_features
-  raw_ga4_events --> staging_map_channel
-  raw_ga4_events --> staging_events_clean
-  staging_events_clean --> staging_int_session
-  staging_map_channel --> staging_int_session
-  raw_db_payments --> staging_dim_subscription
-  raw_db_subscriptions --> staging_dim_subscription
-  raw_db_members --> staging_int_person_day
-  staging_dim_subscription --> staging_int_person_day
-  staging_int_session --> staging_int_person_day
+  staging_int_ranker_train_pair --> raw_ml_ranker_features
+  raw_ga4_events --> staging_map_traffic_channel
+  raw_ga4_events --> staging_fct_traffic_event
+  staging_fct_traffic_event --> staging_int_traffic_session
+  staging_map_traffic_channel --> staging_int_traffic_session
+  raw_db_payments --> staging_dim_member_subscription
+  raw_db_subscriptions --> staging_dim_member_subscription
+  raw_db_members --> staging_int_traffic_person_day
+  staging_dim_member_subscription --> staging_int_traffic_person_day
+  staging_int_traffic_session --> staging_int_traffic_person_day
   raw_db_members --> staging_dim_member
-  staging_int_session --> staging_dim_member
-  raw_ads_spend --> staging_ad_spend
-  raw_db_venue_contracts --> staging_dim_contract
-  raw_db_venue_contract_changes --> staging_dim_contract_change
-  staging_dim_contract --> staging_dim_contract_change
+  staging_int_traffic_session --> staging_dim_member
   raw_db_events --> staging_dim_event
   raw_db_venues --> staging_dim_event
   staging_fct_order --> staging_dim_event
   raw_db_events --> staging_dim_venue
   raw_db_venues --> staging_dim_venue
-  staging_dim_contract --> staging_dim_venue
-  staging_int_contract_day --> staging_dim_venue
+  staging_dim_venue_contract --> staging_dim_venue
+  staging_int_venue_contract_day --> staging_dim_venue
+  raw_db_venue_contracts --> staging_dim_venue_contract
+  raw_ads_spend --> staging_fct_ads_spend
   raw_db_applications --> staging_fct_order
   raw_db_events --> staging_fct_order
   raw_db_payments --> staging_fct_order
-  staging_int_contract_day --> staging_fct_order
-  staging_map_fee_rate --> staging_fct_order
-  staging_dim_contract --> staging_int_contract_day
-  staging_dim_contract_change --> staging_int_contract_day
-  raw_eval_batches --> staging_int_label
-  raw_eval_labels --> staging_int_label
-  raw_eval_raters --> staging_int_label
-  raw_eval_tasks --> staging_int_label
-  raw_search_click_log --> staging_int_search
-  raw_search_log --> staging_int_search
-  staging_events_clean --> staging_int_search
-  staging_int_person_day --> staging_int_search
-  staging_int_session --> staging_int_search
-  staging_dim_event --> staging_ml_ranker_pairs
-  staging_fct_order --> staging_ml_ranker_pairs
-  staging_int_label --> staging_ml_ranker_pairs
-  staging_dim_contract --> marts_contract_cohort
-  staging_int_contract_day --> marts_contract_cohort
-  staging_ad_spend --> marts_daily_ad
-  staging_int_session --> marts_daily_ad
-  staging_int_person_day --> marts_daily_channel
-  staging_int_session --> marts_daily_channel
-  staging_dim_event --> marts_daily_event
-  staging_events_clean --> marts_daily_event
-  staging_fct_order --> marts_daily_event
-  staging_int_session --> marts_daily_event
-  staging_int_person_day --> marts_daily_metrics
-  raw_eval_queries --> marts_daily_query
-  staging_int_search --> marts_daily_query
-  staging_fct_order --> marts_daily_revenue
-  staging_int_contract_day --> marts_daily_revenue
-  staging_int_search --> marts_daily_search
-  staging_dim_subscription --> marts_daily_subscription
-  staging_fct_order --> marts_daily_subscription
-  staging_dim_venue --> marts_daily_venue
-  staging_events_clean --> marts_daily_venue
-  staging_fct_order --> marts_daily_venue
-  staging_int_session --> marts_daily_venue
-  staging_dim_contract --> marts_daily_venue_registry
-  staging_dim_venue --> marts_daily_venue_registry
-  staging_int_contract_day --> marts_daily_venue_registry
-  staging_int_search --> marts_exp_ranker_request
-  staging_int_person_day --> marts_funnel_daily
-  staging_int_person_day --> marts_hourly_metrics
-  staging_int_session --> marts_hourly_metrics
-  staging_dim_member --> marts_monthly_cohort
-  staging_int_person_day --> marts_monthly_cohort
-  staging_dim_contract --> marts_monthly_contract
-  staging_dim_contract_change --> marts_monthly_contract
-  staging_int_contract_day --> marts_monthly_contract
-  marts_daily_revenue --> marts_monthly_summary
-  marts_daily_subscription --> marts_monthly_summary
-  marts_daily_venue_registry --> marts_monthly_summary
-  marts_weekly_cohort --> marts_monthly_summary
-  staging_ad_spend --> marts_monthly_summary
-  staging_dim_member --> marts_monthly_summary
-  staging_fct_order --> marts_monthly_summary
-  staging_int_person_day --> marts_monthly_summary
-  staging_int_session --> marts_monthly_summary
-  staging_int_person_day --> marts_person_day
-  raw_ml_query_parse --> marts_ranker_eval
-  raw_ml_ranker_scores --> marts_ranker_eval
-  staging_ml_ranker_pairs --> marts_ranker_eval
-  raw_ml_ranker_features --> marts_ranker_feature
-  raw_ml_query_parse --> marts_ranker_query_eval
-  staging_int_search --> marts_ranker_query_eval
-  staging_dim_subscription --> marts_subscription_cohort
-  staging_dim_event --> marts_venue_registry
-  staging_dim_venue --> marts_venue_registry
-  staging_events_clean --> marts_venue_registry
-  staging_fct_order --> marts_venue_registry
-  staging_int_session --> marts_venue_registry
-  staging_dim_member --> marts_weekly_activity
-  staging_int_person_day --> marts_weekly_activity
-  staging_dim_member --> marts_weekly_audience_funnel
-  staging_int_person_day --> marts_weekly_audience_funnel
-  staging_int_session --> marts_weekly_audience_funnel
-  raw_eval_batches --> marts_weekly_batch
-  staging_int_label --> marts_weekly_batch
-  staging_dim_member --> marts_weekly_cohort
-  staging_int_person_day --> marts_weekly_cohort
-  staging_int_label --> marts_weekly_eval_ops
-  staging_dim_member --> marts_weekly_path
-  staging_events_clean --> marts_weekly_path
-  staging_int_person_day --> marts_weekly_path
-  staging_int_session --> marts_weekly_path
-  staging_int_label --> marts_weekly_rater
+  staging_int_venue_contract_day --> staging_fct_order
+  staging_map_revenue_fee_rate --> staging_fct_order
+  raw_db_venue_contract_changes --> staging_fct_venue_contract_change
+  staging_dim_venue_contract --> staging_fct_venue_contract_change
+  staging_dim_venue_contract --> staging_int_venue_contract_day
+  staging_fct_venue_contract_change --> staging_int_venue_contract_day
+  raw_eval_batches --> staging_int_eval_label
+  raw_eval_labels --> staging_int_eval_label
+  raw_eval_raters --> staging_int_eval_label
+  raw_eval_tasks --> staging_int_eval_label
+  raw_search_click_log --> staging_int_search_request
+  raw_search_log --> staging_int_search_request
+  staging_fct_traffic_event --> staging_int_search_request
+  staging_int_traffic_person_day --> staging_int_search_request
+  staging_int_traffic_session --> staging_int_search_request
+  staging_dim_event --> staging_int_ranker_train_pair
+  staging_fct_order --> staging_int_ranker_train_pair
+  staging_int_eval_label --> staging_int_ranker_train_pair
+  staging_fct_ads_spend --> marts_agg_ads_campaign_daily
+  staging_int_traffic_session --> marts_agg_ads_campaign_daily
+  staging_int_eval_label --> marts_agg_eval_ops_weekly
+  staging_dim_member --> marts_agg_funnel_audience_weekly
+  staging_int_traffic_person_day --> marts_agg_funnel_audience_weekly
+  staging_int_traffic_session --> marts_agg_funnel_audience_weekly
+  staging_int_traffic_person_day --> marts_agg_funnel_daily
+  staging_dim_member --> marts_agg_funnel_path_weekly
+  staging_fct_traffic_event --> marts_agg_funnel_path_weekly
+  staging_int_traffic_person_day --> marts_agg_funnel_path_weekly
+  staging_int_traffic_session --> marts_agg_funnel_path_weekly
+  staging_dim_member_subscription --> marts_agg_member_subscription_daily
+  staging_fct_order --> marts_agg_member_subscription_daily
+  staging_fct_order --> marts_agg_revenue_daily
+  staging_int_venue_contract_day --> marts_agg_revenue_daily
+  staging_int_search_request --> marts_agg_search_daily
+  marts_agg_member_subscription_daily --> marts_agg_summary_monthly
+  marts_agg_revenue_daily --> marts_agg_summary_monthly
+  marts_agg_venue_district_daily --> marts_agg_summary_monthly
+  marts_coh_traffic_weekly --> marts_agg_summary_monthly
+  staging_dim_member --> marts_agg_summary_monthly
+  staging_fct_ads_spend --> marts_agg_summary_monthly
+  staging_fct_order --> marts_agg_summary_monthly
+  staging_int_traffic_person_day --> marts_agg_summary_monthly
+  staging_int_traffic_session --> marts_agg_summary_monthly
+  staging_int_traffic_person_day --> marts_agg_traffic_channel_daily
+  staging_int_traffic_session --> marts_agg_traffic_channel_daily
+  staging_int_traffic_person_day --> marts_agg_traffic_daily
+  staging_int_traffic_person_day --> marts_agg_traffic_hourly
+  staging_int_traffic_session --> marts_agg_traffic_hourly
+  staging_int_traffic_person_day --> marts_agg_traffic_person_daily
+  staging_dim_member --> marts_agg_traffic_weekly
+  staging_int_traffic_person_day --> marts_agg_traffic_weekly
+  staging_dim_venue_contract --> marts_agg_venue_contract_monthly
+  staging_fct_venue_contract_change --> marts_agg_venue_contract_monthly
+  staging_int_venue_contract_day --> marts_agg_venue_contract_monthly
+  staging_dim_venue --> marts_agg_venue_district_daily
+  staging_dim_venue_contract --> marts_agg_venue_district_daily
+  staging_int_venue_contract_day --> marts_agg_venue_district_daily
+  staging_dim_member_subscription --> marts_coh_member_subscription_monthly
+  staging_dim_member --> marts_coh_traffic_monthly
+  staging_int_traffic_person_day --> marts_coh_traffic_monthly
+  staging_dim_member --> marts_coh_traffic_weekly
+  staging_int_traffic_person_day --> marts_coh_traffic_weekly
+  staging_dim_venue_contract --> marts_coh_venue_contract_monthly
+  staging_int_venue_contract_day --> marts_coh_venue_contract_monthly
+  staging_int_search_request --> marts_exp_search_ranker_request
+  raw_eval_batches --> marts_lst_eval_batch_weekly
+  staging_int_eval_label --> marts_lst_eval_batch_weekly
+  staging_int_eval_label --> marts_lst_eval_rater_weekly
+  staging_dim_event --> marts_lst_event_daily
+  staging_fct_order --> marts_lst_event_daily
+  staging_fct_traffic_event --> marts_lst_event_daily
+  staging_int_traffic_session --> marts_lst_event_daily
+  raw_eval_queries --> marts_lst_search_query_daily
+  staging_int_search_request --> marts_lst_search_query_daily
+  staging_dim_venue --> marts_lst_venue_daily
+  staging_fct_order --> marts_lst_venue_daily
+  staging_fct_traffic_event --> marts_lst_venue_daily
+  staging_int_traffic_session --> marts_lst_venue_daily
+  staging_dim_event --> marts_lst_venue_snapshot
+  staging_dim_venue --> marts_lst_venue_snapshot
+  staging_fct_order --> marts_lst_venue_snapshot
+  staging_fct_traffic_event --> marts_lst_venue_snapshot
+  staging_int_traffic_session --> marts_lst_venue_snapshot
+  raw_ml_ranker_features --> marts_ml_ranker_feature
+  raw_ml_query_parse --> marts_ml_ranker_pair_eval
+  raw_ml_ranker_scores --> marts_ml_ranker_pair_eval
+  staging_int_ranker_train_pair --> marts_ml_ranker_pair_eval
+  raw_ml_query_parse --> marts_ml_ranker_query_eval
+  staging_int_search_request --> marts_ml_ranker_query_eval
   raw -.-> ops_reconciliation
   staging -.-> ops_reconciliation
   marts -.-> ops_reconciliation
@@ -422,7 +422,7 @@ flowchart LR
 | C10 | 대조 | 일별 활성 구독자: 구독 마트 vs 구독 원장 | 0 | db_subscriptions, agg_member_subscription_daily | 0.0 | 통과 |
 | C11 | 대조 | 등록 공간 누적: 상권 마트 vs 공간 원장 | 0 | agg_venue_district_daily | 0.0 | 통과 |
 | C13 | 대조 | 기준일 파트너 공간: 상권 마트 vs 공간 스냅샷 | 0 |  | 0.0 | 통과 |
-| C15 | 대조 | 월말 계약: 계약 월 마트 vs 계약 차원 | 0 | agg_venue_district_daily, agg_venue_contract_monthly | 0.0 | 통과 |
+| C15 | 대조 | 월말 계약: 계약 월 마트 vs 계약 차원 | 0 | agg_venue_contract_monthly, agg_venue_district_daily | 0.0 | 통과 |
 
 ### 층 보존: 층을 지나며 빠지거나 겹친 행이 없는가 (차단 13개)
 
@@ -476,60 +476,60 @@ flowchart LR
 
 ## 마지막 실행
 
-검사 run `20261025T080511Z` (2026-10-25 17:05 KST): 차단 36/36 통과, 경보 10개 중 범위 밖 0
+검사 run `20261101T184603Z` (2026-11-02 03:46 KST): 차단 36/36 통과, 경보 10개 중 범위 밖 0
 
 단계별 마지막 기록 (`ops.build_log`, 시각 KST):
 
 | 단계 | 표 | run | 종료 | 초 | 행 | 처리 바이트 | 상태 |
 |---|---|---|---|---:|---:|---:|---|
 | 1 | raw | 20261023T042223Z | 2026-10-23 13:22 | 18 | 13,348 | 0 | ok |
-| 2 | staging.map_traffic_channel | 20261022T150824Z | 2026-10-23 00:13 | 5 | 21 | 257,336,992 | ok |
-| 2 | staging.map_revenue_fee_rate | 20261022T150824Z | 2026-10-23 00:13 | 4 | 3 | 0 | ok |
-| 3 | staging.fct_traffic_event | 20261022T150824Z | 2026-10-23 00:13 | 10 | 9,504,245 | 2,498,608,894 | ok |
-| 4 | staging.int_traffic_session | 20261022T150824Z | 2026-10-23 00:13 | 10 | 1,473,330 | 1,496,480,699 | ok |
-| 5 | staging.dim_member_subscription | 20261022T150824Z | 2026-10-23 00:14 | 5 | 2,443 | 1,013,765 | ok |
-| 5 | staging.int_traffic_person_day | 20261022T150824Z | 2026-10-23 00:14 | 10 | 894,797 | 249,258,371 | ok |
-| 6 | staging.dim_member | 20261022T150824Z | 2026-10-23 00:14 | 6 | 22,008 | 148,383,070 | ok |
-| 6 | staging.dim_venue_contract | 20261022T150824Z | 2026-10-23 00:14 | 5 | 201 | 11,066 | ok |
-| 6 | staging.fct_venue_contract_change | 20261022T150824Z | 2026-10-23 00:14 | 6 | 15 | 5,907 | ok |
-| 6 | staging.int_venue_contract_day | 20261022T150824Z | 2026-10-23 00:14 | 8 | 31,575 | 10,394 | ok |
-| 6 | staging.fct_order | 20261022T150824Z | 2026-10-23 00:14 | 9 | 72,400 | 7,297,778 | ok |
-| 6 | staging.dim_event | 20261022T150824Z | 2026-10-23 00:15 | 7 | 2,811 | 4,004,488 | ok |
-| 6 | staging.dim_venue | 20261022T150824Z | 2026-10-23 00:15 | 6 | 1,800 | 974,824 | ok |
-| 6 | staging.fct_ads_spend | 20261022T150824Z | 2026-10-23 00:15 | 7 | 153 | 11,299 | ok |
-| 6 | staging.int_search_request | 20261022T150824Z | 2026-10-23 00:15 | 11 | 73,116 | 352,046,762 | ok |
-| 6 | staging.int_eval_label | 20261022T150824Z | 2026-10-23 00:15 | 7 | 116,664 | 7,514,701 | ok |
-| 6 | staging.int_ranker_train_pair | 20261023T042141Z | 2026-10-23 13:21 | 5 | 11,195 | 3,565,152 | ok |
-| 7 | marts.agg_traffic_daily | 20261022T150824Z | 2026-10-23 00:15 | 10 | 4,141 | 96,014,807 | ok |
-| 7 | marts.agg_traffic_hourly | 20261022T150824Z | 2026-10-23 00:16 | 9 | 82,446 | 130,576,017 | ok |
-| 7 | marts.agg_traffic_channel_daily | 20261022T150824Z | 2026-10-23 00:16 | 9 | 21,241 | 166,460,644 | ok |
-| 7 | marts.agg_ads_campaign_daily | 20261022T150824Z | 2026-10-23 00:16 | 7 | 153 | 56,496,122 | ok |
-| 7 | marts.lst_event_daily | 20261022T150824Z | 2026-10-23 00:16 | 8 | 43,664 | 681,662,899 | ok |
-| 7 | marts.lst_venue_daily | 20261022T150824Z | 2026-10-23 00:16 | 10 | 175,573 | 648,056,738 | ok |
-| 7 | marts.agg_funnel_daily | 20261022T150824Z | 2026-10-23 00:17 | 9 | 20,705 | 31,589,423 | ok |
-| 7 | marts.coh_traffic_weekly | 20261022T150824Z | 2026-10-23 00:17 | 7 | 5,167 | 38,812,166 | ok |
-| 7 | marts.coh_traffic_monthly | 20261022T150824Z | 2026-10-23 00:17 | 5 | 140 | 25,400,191 | ok |
-| 7 | marts.agg_traffic_weekly | 20261022T150824Z | 2026-10-23 00:17 | 6 | 592 | 48,654,933 | ok |
-| 7 | marts.agg_revenue_daily | 20261022T150824Z | 2026-10-23 00:17 | 8 | 1,712 | 6,185,797 | ok |
-| 7 | marts.agg_member_subscription_daily | 20261022T150824Z | 2026-10-23 00:17 | 8 | 294 | 4,126,505 | ok |
-| 7 | marts.agg_venue_district_daily | 20261022T150824Z | 2026-10-23 00:18 | 8 | 3,640 | 1,042,067 | ok |
-| 7 | marts.lst_venue_snapshot | 20261022T150824Z | 2026-10-23 00:18 | 6 | 1,800 | 643,212,773 | ok |
-| 7 | marts.agg_summary_monthly | 20261022T150824Z | 2026-10-23 00:18 | 5 | 13 | 57,429,770 | ok |
-| 7 | marts.agg_venue_contract_monthly | 20261022T150824Z | 2026-10-23 00:18 | 5 | 39 | 968,861 | ok |
-| 7 | marts.coh_venue_contract_monthly | 20261022T150824Z | 2026-10-23 00:18 | 6 | 78 | 762,624 | ok |
-| 7 | marts.coh_member_subscription_monthly | 20261022T150824Z | 2026-10-23 00:18 | 5 | 45 | 42,624 | ok |
-| 7 | marts.agg_funnel_audience_weekly | 20261022T150824Z | 2026-10-23 00:18 | 5 | 11,230 | 92,464,297 | ok |
-| 7 | marts.agg_funnel_path_weekly | 20261022T150824Z | 2026-10-23 00:19 | 9 | 83,713 | 747,679,306 | ok |
-| 7 | marts.agg_traffic_person_daily | 20261022T150824Z | 2026-10-23 00:19 | 9 | 805,771 | 57,510,275 | ok |
-| 7 | marts.agg_search_daily | 20261022T150824Z | 2026-10-23 00:19 | 7 | 11,118 | 4,441,408 | ok |
-| 7 | marts.lst_search_query_daily | 20261022T150824Z | 2026-10-23 00:19 | 8 | 43,066 | 4,276,849 | ok |
-| 7 | marts.exp_search_ranker_request | 20261022T150824Z | 2026-10-23 00:19 | 5 | 12,323 | 1,352,381 | ok |
-| 7 | marts.agg_eval_ops_weekly | 20261022T150824Z | 2026-10-23 00:19 | 5 | 88 | 8,461,025 | ok |
-| 7 | marts.lst_eval_rater_weekly | 20261022T150824Z | 2026-10-23 00:19 | 5 | 480 | 7,411,049 | ok |
-| 7 | marts.lst_eval_batch_weekly | 20261022T150824Z | 2026-10-23 00:20 | 5 | 59 | 1,753,035 | ok |
-| 7 | marts.ml_ranker_pair_eval | 20261023T042247Z | 2026-10-23 13:22 | 5 | 11,195 | 1,388,595 | ok |
-| 7 | marts.ml_ranker_query_eval | 20261023T042247Z | 2026-10-23 13:23 | 4 | 505 | 174,925 | ok |
-| 7 | marts.ml_ranker_feature | 20261023T042247Z | 2026-10-23 13:23 | 4 | 14 | 873 | ok |
-| 8 | ops.reconciliation | 20261025T080511Z | 2026-10-25 17:05 | 10 | 0 | 783,592,001 | ok |
-| 9 | ops.freshness | 20261025T080543Z | 2026-10-25 17:06 | 12 | 67 | 31,461,342 | ok |
+| 2 | staging.map_traffic_channel | 20261101T183142Z | 2026-11-02 03:32 | 33 | 21 | 257,336,992 | ok |
+| 2 | staging.map_revenue_fee_rate | 20261101T183142Z | 2026-11-02 03:33 | 15 | 3 | 0 | ok |
+| 3 | staging.fct_traffic_event | 20261101T183142Z | 2026-11-02 03:33 | 20 | 9,504,245 | 2,498,608,894 | ok |
+| 4 | staging.int_traffic_session | 20261101T183142Z | 2026-11-02 03:33 | 16 | 1,473,330 | 1,496,480,699 | ok |
+| 5 | staging.dim_member_subscription | 20261101T183142Z | 2026-11-02 03:34 | 12 | 2,443 | 1,013,765 | ok |
+| 5 | staging.int_traffic_person_day | 20261101T183142Z | 2026-11-02 03:34 | 16 | 894,797 | 249,258,371 | ok |
+| 6 | staging.dim_member | 20261101T183142Z | 2026-11-02 03:34 | 6 | 22,008 | 148,383,070 | ok |
+| 6 | staging.dim_venue_contract | 20261101T183142Z | 2026-11-02 03:34 | 11 | 201 | 11,066 | ok |
+| 6 | staging.fct_venue_contract_change | 20261101T183142Z | 2026-11-02 03:35 | 5 | 15 | 5,907 | ok |
+| 6 | staging.int_venue_contract_day | 20261101T183142Z | 2026-11-02 03:35 | 10 | 31,575 | 10,394 | ok |
+| 6 | staging.fct_order | 20261101T183142Z | 2026-11-02 03:35 | 9 | 72,400 | 7,297,778 | ok |
+| 6 | staging.dim_event | 20261101T183142Z | 2026-11-02 03:35 | 5 | 2,811 | 4,004,488 | ok |
+| 6 | staging.dim_venue | 20261101T183142Z | 2026-11-02 03:35 | 14 | 1,800 | 974,824 | ok |
+| 6 | staging.fct_ads_spend | 20261101T183142Z | 2026-11-02 03:36 | 9 | 153 | 11,299 | ok |
+| 6 | staging.int_search_request | 20261101T183142Z | 2026-11-02 03:36 | 11 | 73,116 | 352,887,822 | ok |
+| 6 | staging.int_eval_label | 20261101T183142Z | 2026-11-02 03:36 | 7 | 116,664 | 7,514,701 | ok |
+| 6 | staging.int_ranker_train_pair | 20261101T184603Z | 2026-11-02 03:46 | 5 | 11,195 | 3,565,152 | ok |
+| 7 | marts.agg_traffic_daily | 20261101T183142Z | 2026-11-02 03:36 | 8 | 4,141 | 96,014,807 | ok |
+| 7 | marts.agg_traffic_hourly | 20261101T183142Z | 2026-11-02 03:36 | 9 | 82,446 | 130,576,017 | ok |
+| 7 | marts.agg_traffic_channel_daily | 20261101T183142Z | 2026-11-02 03:37 | 9 | 21,241 | 166,460,644 | ok |
+| 7 | marts.agg_ads_campaign_daily | 20261101T183142Z | 2026-11-02 03:37 | 9 | 153 | 56,496,122 | ok |
+| 7 | marts.lst_event_daily | 20261101T183142Z | 2026-11-02 03:37 | 12 | 43,664 | 680,581,275 | ok |
+| 7 | marts.lst_venue_daily | 20261101T183142Z | 2026-11-02 03:37 | 9 | 175,573 | 647,072,578 | ok |
+| 7 | marts.agg_funnel_daily | 20261101T183142Z | 2026-11-02 03:37 | 9 | 20,705 | 31,589,423 | ok |
+| 7 | marts.coh_traffic_weekly | 20261101T183142Z | 2026-11-02 03:38 | 7 | 5,167 | 38,812,166 | ok |
+| 7 | marts.coh_traffic_monthly | 20261101T183142Z | 2026-11-02 03:38 | 6 | 140 | 25,400,191 | ok |
+| 7 | marts.agg_traffic_weekly | 20261101T183142Z | 2026-11-02 03:38 | 7 | 592 | 48,654,933 | ok |
+| 7 | marts.agg_revenue_daily | 20261101T183142Z | 2026-11-02 03:38 | 9 | 1,712 | 6,185,797 | ok |
+| 7 | marts.agg_member_subscription_daily | 20261101T183142Z | 2026-11-02 03:38 | 9 | 294 | 4,126,505 | ok |
+| 7 | marts.agg_venue_district_daily | 20261101T183142Z | 2026-11-02 03:39 | 10 | 3,640 | 1,042,067 | ok |
+| 7 | marts.lst_venue_snapshot | 20261101T183142Z | 2026-11-02 03:39 | 7 | 1,800 | 644,329,399 | ok |
+| 7 | marts.agg_summary_monthly | 20261101T183142Z | 2026-11-02 03:39 | 6 | 13 | 57,429,770 | ok |
+| 7 | marts.agg_venue_contract_monthly | 20261101T183142Z | 2026-11-02 03:39 | 7 | 39 | 968,861 | ok |
+| 7 | marts.coh_venue_contract_monthly | 20261101T183142Z | 2026-11-02 03:39 | 5 | 78 | 762,624 | ok |
+| 7 | marts.coh_member_subscription_monthly | 20261101T183142Z | 2026-11-02 03:39 | 5 | 45 | 42,624 | ok |
+| 7 | marts.agg_funnel_audience_weekly | 20261101T183142Z | 2026-11-02 03:39 | 6 | 11,230 | 92,464,297 | ok |
+| 7 | marts.agg_funnel_path_weekly | 20261101T183142Z | 2026-11-02 03:40 | 7 | 83,713 | 748,949,132 | ok |
+| 7 | marts.agg_traffic_person_daily | 20261101T183142Z | 2026-11-02 03:40 | 10 | 805,771 | 57,510,275 | ok |
+| 7 | marts.agg_search_daily | 20261101T183142Z | 2026-11-02 03:40 | 15 | 11,118 | 4,441,408 | ok |
+| 7 | marts.lst_search_query_daily | 20261101T183142Z | 2026-11-02 03:40 | 9 | 43,066 | 4,276,849 | ok |
+| 7 | marts.exp_search_ranker_request | 20261101T183142Z | 2026-11-02 03:40 | 6 | 12,323 | 1,352,381 | ok |
+| 7 | marts.agg_eval_ops_weekly | 20261101T183142Z | 2026-11-02 03:41 | 6 | 88 | 8,461,025 | ok |
+| 7 | marts.lst_eval_rater_weekly | 20261101T183142Z | 2026-11-02 03:41 | 7 | 480 | 7,411,049 | ok |
+| 7 | marts.lst_eval_batch_weekly | 20261101T183142Z | 2026-11-02 03:41 | 7 | 59 | 1,753,035 | ok |
+| 7 | marts.ml_ranker_pair_eval | 20261101T184603Z | 2026-11-02 03:46 | 6 | 11,195 | 1,388,595 | ok |
+| 7 | marts.ml_ranker_query_eval | 20261101T184603Z | 2026-11-02 03:46 | 5 | 505 | 174,925 | ok |
+| 7 | marts.ml_ranker_feature | 20261101T184603Z | 2026-11-02 03:46 | 5 | 14 | 873 | ok |
+| 8 | ops.reconciliation | 20261101T184603Z | 2026-11-02 03:46 | 7 | 0 | 783,592,001 | ok |
+| 9 | ops.freshness | 20261102T074711Z | 2026-11-02 16:47 | 18 | 67 | 31,464,357 | ok |
 
