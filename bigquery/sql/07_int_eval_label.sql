@@ -3,7 +3,7 @@
 -- 키: label_id
 -- 파티션·클러스터: kst_date / batch_id, rater_id
 -- 원천: raw.eval_labels·eval_tasks·eval_batches·eval_raters
--- 소비: marts.agg_eval_ops_weekly·lst_eval_rater_weekly·lst_eval_batch_weekly, staging.int_ranker_train_pair, ops.reconciliation
+-- 소비: marts.agg_eval_ops_weekly·lst_eval_rater_weekly·lst_eval_batch_weekly·lst_eval_query_batch, staging.int_ranker_train_pair, ops.reconciliation
 -- 검사: C18·C19·I7
 --
 -- 규칙

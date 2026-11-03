@@ -400,6 +400,19 @@ export interface WeeklyBatch {
   days_to_due: number
 }
 
+export interface EvalQueryBatch {
+  batch_id: string
+  requester: string
+  purpose: string
+  created_date: string
+  query_norm: string
+  query_source: string
+  tasks: number
+  relevant_tasks: number
+  top3_tasks: number
+  top3_relevant_tasks: number
+}
+
 export interface Meta {
   to_date: string
   from_date: string
@@ -443,6 +456,7 @@ export interface LazyTables {
   lst_search_query_daily: DailyQuery[]
   exp_search_ranker_request: ExpRankerRequest[]
   ml_ranker_pair_eval: RankerEval[]
+  lst_eval_query_batch: EvalQueryBatch[]
   agg_traffic_person_daily: PersonDay
 }
 

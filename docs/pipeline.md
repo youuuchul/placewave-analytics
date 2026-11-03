@@ -70,7 +70,7 @@ ORDER BY started_at;
 
 ## 검사 (8단계)
 
-검사 46개의 ID·통과 기준·대상 표·최근 관측값은 [bigquery/README.md § 검사](../bigquery/README.md#검사)(목적별 묶음). 대조 C 25개 · 무결성 I 11개는 차단 검사다. 하나라도 통과하지 못하면 `load_all.sh` 가 exit 1 이고, `dashboard/scripts/extract.py` 는 마지막 검사 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출을 거부한다. 범위 R 10개는 경보 검사로, 범위 밖 건수만 출력하고 계속한다. 범위 검사(R)의 분자·분모 정의는 [metrics.md](metrics.md) 의 해당 지표와 같다.
+검사 47개의 ID·통과 기준·대상 표·최근 관측값은 [bigquery/README.md § 검사](../bigquery/README.md#검사)(목적별 묶음). 대조 C 26개 · 무결성 I 11개는 차단 검사다. 하나라도 통과하지 못하면 `load_all.sh` 가 exit 1 이고, `dashboard/scripts/extract.py` 는 마지막 검사 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출을 거부한다. 범위 R 10개는 경보 검사로, 범위 밖 건수만 출력하고 계속한다. 범위 검사(R)의 분자·분모 정의는 [metrics.md](metrics.md) 의 해당 지표와 같다.
 
 ## 비용
 

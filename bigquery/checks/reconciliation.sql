@@ -7,7 +7,7 @@
 --       marts.agg_traffic_daily·coh_traffic_weekly·agg_traffic_channel_daily·agg_traffic_weekly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily,
 --       marts.agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily·lst_event_daily·lst_venue_snapshot·agg_venue_contract_monthly,
 --       raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search_request·int_eval_label,
---       marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly,
+--       marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly·lst_eval_query_batch,
 --       staging.int_ranker_train_pair, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ml_ranker_pair_eval·ml_ranker_query_eval·ml_ranker_feature
 -- 소비: load_all.sh 8단계(차단 검사가 하나라도 실패하면 exit 1), dashboard/scripts/extract.py(마지막 실행에
 --       차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출 거부)
@@ -459,6 +459,30 @@ over_label AS (
      ) WHERE n > lpt)
     + (SELECT COUNTIF(done_tasks > target_tasks) FROM marts.lst_eval_batch_weekly) AS violations
 ),
+-- C24 배치 검색어 관련도 마트: 원천 과제·라벨 재집계 vs lst_eval_query_batch (완료 과제 + 관련 과제 + 상위 3위 관련 과제)
+eval_rel AS (
+  SELECT
+    COUNT(*) AS raw_tasks,
+    COUNTIF(g >= 2) AS raw_rel,
+    COUNTIF(t.shown_position <= 3 AND g >= 2) AS raw_top3_rel,
+    (SELECT SUM(tasks) FROM marts.lst_eval_query_batch) AS mart_tasks,
+    (SELECT SUM(relevant_tasks) FROM marts.lst_eval_query_batch) AS mart_rel,
+    (SELECT SUM(top3_relevant_tasks) FROM marts.lst_eval_query_batch) AS mart_top3_rel
+  FROM (
+    SELECT l.task_id, CAST(ROUND(AVG(l.grade)) AS INT64) AS g
+    FROM (
+      SELECT task_id, rater_id, grade,
+             ROW_NUMBER() OVER (PARTITION BY task_id, rater_id ORDER BY submitted_at DESC, label_id DESC) AS rn
+      FROM raw.eval_labels
+    ) AS l
+    JOIN raw.eval_tasks AS t0 USING (task_id)
+    JOIN raw.eval_batches AS b0 USING (batch_id)
+    WHERE l.rn = 1
+    GROUP BY l.task_id
+    HAVING COUNT(*) >= ANY_VALUE(b0.labels_per_task)
+  ) AS k
+  JOIN raw.eval_tasks AS t USING (task_id)
+),
 -- C20 실패 출처 편입 검색어: 추출일 직전 7일(서버 로그, 요청 KST 날짜) 검색 20건 이상 · 0건 비율 30% 이상이어야 한다
 failed_src AS (
   SELECT COUNTIF(COALESCE(w.n, 0) < 20 OR SAFE_DIVIDE(w.z, w.n) < 0.3) AS bad, COUNT(*) AS n
@@ -723,6 +747,11 @@ checks AS (
          '조건 미달 편입', bad, '실패 출처 편입', n,
          bad, 0, 0, NULL
   FROM failed_src
+  UNION ALL
+  SELECT 'C24', 'reconcile', '배치 검색어 관련도: 원천 완료 과제·관련 과제 vs lst_eval_query_batch',
+         '원천 완료 과제', raw_tasks, 'lst_eval_query_batch 과제', mart_tasks,
+         ABS(raw_tasks - mart_tasks) + ABS(raw_rel - mart_rel) + ABS(raw_top3_rel - mart_top3_rel), 0, 0, NULL
+  FROM eval_rel
   UNION ALL
   SELECT 'C22', 'reconcile', '순위 모델 채점: 해석된 검색어의 학습 쌍 vs 채점 결과 (+ 키 불일치)',
          '해석된 학습 쌍', pairs_n, 'ml_ranker_scores 행', scores_n,

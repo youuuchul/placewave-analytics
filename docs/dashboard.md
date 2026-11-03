@@ -152,6 +152,7 @@
 | 평가 편입일 | `lst_search_query_daily.eval_dates`(검색팀 배치 — 실패·상위·무작위 출처 — 에 편입된 날 목록. 프로모션 추천 슬롯 배치는 검색 결과가 아니라 추천 행사를 평가하므로 뺀다) 중 기간 시작 ~ 기간 끝 + 7일 안의 첫 날. 없으면 비운다. 실패가 반복된 검색어는 그 기간의 편입을 보고, 예전 편입을 끌어오지 않는다. 상위 검색량 출처로 들어간 실패 검색어도 라벨이 붙으므로 편입으로 센다 | 날짜 |
 | 랭킹 실험 비교 (보고서) | `exp_search_ranker_request` 요청 행을 기기(무작위 배정 단위)별 분자·분모 합으로 접고, 집단별 비율 R = Σy ÷ Σn 과 델타 방법 분산 (s²y − 2R·syn + R²·s²n) ÷ (k·n̄²) 로 차이·95% 구간·p값을 낸다. 지표가 여럿이라 Holm 보정 p값을 같이 둔다. 배정 점검은 기기 수 50:50 카이제곱(SRM), 응답 시간 p95 차이는 기기 단위 부트스트랩 2,000회 | — |
 | 순위 모델 NDCG@10 (보고서) | `ml_ranker_pair_eval` 검색어마다 방식별 순위(rank_popularity · rank_model) 순서의 DCG = Σ (2^label − 1) ÷ log2(순위 + 1) (순위 ≤ 10) ÷ 이상적 순서의 같은 값. 관련 후보가 없는 검색어(이상적 값 0)는 빼고 검색어 평균. 결과가 없는 방식(순위 null)은 0 | — |
+| 상위 3위 관련 비율 (보고서) | `lst_eval_query_batch` Σ top3_relevant_tasks ÷ Σ top3_tasks. 회귀 검증 배치와 회귀 전 정기 배치를 같은 상위 검색어끼리 비교 | 과제 |
 | 목표 대비 진척률 | 그 주 배치(요청 부서 필터) Σ done_tasks ÷ Σ target_tasks, 주말 시점 누적 | 과제 |
 | 마감 위험 배치 | 그 주 진행 배치를 우선순위 → 생성일 순으로 세워 앞 배치까지 남은 과제 누적 ÷ 팀 처리량(그 주와 전주 완료 과제 ÷ 14)이 마감까지 남은 일수보다 크면 위험, 마감이 지났으면 위험. 줄과 처리량은 부서 필터 전 전체로 본다(평가자는 같은 대기열을 처리) | 개 |
 | 정답셋 정확도 · 일치율 · 재작업률 | Σ gold_correct ÷ Σ gold_labels · Σ agree_pairs ÷ Σ label_pairs · Σ rework_labels ÷ Σ labels | 건 · 쌍 |
@@ -175,6 +176,7 @@
 | `lst_search_query_daily.<해시>.json` | 행 배열 | 검색 탭 검색어 표, 보고서(실패 검색어 발견·재색인 회귀) |
 | `exp_search_ranker_request.<해시>.json` | 행 배열(요청 단위, 6/22~7/26) | 보고서(실험 설계서·진행 점검·결과 보고) |
 | `ml_ranker_pair_eval.<해시>.json` | 행 배열(검색어 × 후보) | 보고서(순위 모델 설계·오프라인 평가) |
+| `lst_eval_query_batch.<해시>.json` | 행 배열(배치 × 검색어) | 보고서(재색인 회귀 회귀 검증 결과) |
 | `agg_traffic_person_daily.<해시>.pdz`(gzip) 또는 `agg_traffic_person_daily.<해시>.bin` + `agg_traffic_person_daily.meta.<해시>.json` | 사람×일 행동 비트(아래) | 사람 단위 지표가 있는 탭(개요·퍼널·행사 흐름·회원) |
 
 - `files` = `{표 이름: 파일 이름}`(`agg_traffic_person_daily` 는 `.bin`, `person_day_gz` 는 같은 바이너리의 gzip -9 `.pdz`, `person_day_meta` 는 메타 JSON). 로더는 `DecompressionStream('gzip')` 이 있으면 `.pdz` 를 받아 풀고, 없으면 `.bin` 을 받는다. 받은 본문이 gzip 머리(`1f 8b`)로 시작하지 않으면(서버가 `Content-Encoding` 으로 이미 풀어 보냈으면) 그대로 쓴다. 확장자를 `.gz` 로 두지 않는 이유: 정적 서버 일부(vite preview 의 sirv 등)가 `.gz` 를 `Content-Encoding: gzip` 으로 내보내 브라우저가 먼저 풀어 버린다. 이름의 8자리는 내용 SHA-256 앞자리라 내용이 바뀌면 이름이 바뀐다(캐시 무효화). `files` 에 없는 표는 추출되지 않은 것으로 본다.
@@ -215,6 +217,7 @@
 | `agg_eval_ops_weekly` | `week_start, requester(search/promotion), rater_group(internal/vendor), guideline_version(v1/v2), labels, rework_labels, handle_seconds, gold_labels, gold_correct, final_labels, label_pairs, agree_pairs, labels_g0..labels_g3, tasks_completed` |
 | `lst_eval_rater_weekly` | `week_start, rater_id, requester, rater_group, labels, rework_labels, handle_seconds, gold_labels, gold_correct, label_pairs, agree_pairs` |
 | `lst_eval_batch_weekly` | `week_start, batch_id, requester, purpose(train/eval/adhoc), guideline_version, priority, created_date, due_date, as_of_date, target_tasks, done_tasks, done_in_week, remaining_tasks, recent_done_14d, days_to_due` — 주말 시점 누적 |
+| `lst_eval_query_batch` | `batch_id, requester, purpose(train/eval/adhoc), created_date, query_norm, query_source(failed/head/random/promoted), tasks, relevant_tasks, top3_tasks, top3_relevant_tasks` — 완료 과제만, 등급 = 최종 라벨 평균 반올림 |
 | `agg_traffic_person_daily` | 바이너리 `agg_traffic_person_daily.<해시>.bin`(전송용 gzip 사본 `.pdz`): 행당 8바이트, 리틀엔디언 Uint32 2개. word0 = `pk`(비트 0–19) \| `d`(20–28) \| `c`(29) \| `p`(30–31), word1 = `m`(0) \| `f`(1–16), 나머지 비트 0. 행은 날짜·사람 키 순. 메타 `agg_traffic_person_daily.meta.<해시>.json` = `{base_date, codes, rows, row_bytes, layout}`. 날짜 = `base_date` + `d`일, `pk` 는 익명 사람 키(적재마다 재부여), `c`·`p`·`m` 은 `codes` 인덱스 — `codes = {c: [non_paid, paid], p: [android, ios, web], m: [guest, member]}`(적재 데이터의 고유값 정렬, 값이 늘면 인덱스가 바뀐다). `f` 는 비트 플래그(`src/lib/persons.ts` 의 `F`, 비트 정의는 `bigquery/sql/marts/agg_traffic_person_daily.sql` 머리 주석). 플래그가 없는 날은 행이 없다. 폭을 넘는 값이 나오면 `extract.py` 가 중단한다(`PD_BITS` 를 늘리고 `persons.ts` 를 같이 고친다). `meta.tables.agg_traffic_person_daily` 는 행 수 |
 
 **사람 단위 수의 세그먼트 귀속.** `agg_traffic_person_daily` 로 세는 고유 사람 수(`persons.ts` `uniquePersons`)는 사람마다 기간 안에서 해당 행동이 있었던 마지막 날의 세그먼트 값 하나로 귀속한다. 세그먼트 필터와 분해(회원/비회원·채널·플랫폼)가 모두 이 값을 쓰므로 값별 수의 합이 전체와 같다. 기간 중 가입한 사람은 회원으로 센다. 채널1·플랫폼은 사람 속성이라 날마다 같다. 전기는 전기 안의 마지막 날로 따로 귀속하고, 추이 차트의 주·월 버킷은 기간 전체의 마지막 날 기준으로 귀속한다(버킷별로 다시 귀속하지 않는다). 날마다의 값으로 세려면 마지막 인자에 `'day'` 를 넘기는데, 이 경우 한 사람이 양쪽에 모두 세어질 수 있다. 일 마트 `persons` 열의 합은 행 단위라 이 규칙과 다르다.
@@ -271,7 +274,7 @@
 | 5 | `ab-ranker-design` | 실험 · 설계서 · E1 | `exp_search_ranker_request` | 7/6 시점 설계서(작성일 별도 표기): 가설, 변경 내용, 배정 단위(기기 해시 50:50)·기간(세션 시작일 7/13~7/26, 2주), 지표 역할(주 지표 검색 성공률 · 보조 · 가드레일 결과 클릭률·검색 세션 신청 전환은 유의한 하락 없음 · 응답 p95 +50ms 예산), 기준선(6/22~7/5)으로 낸 표본·최소 검출 효과, 판정 규칙(Holm 보정) |
 | 6 | `ab-ranker-check` | 실험 · 진행 점검 · E1 | `exp_search_ranker_request` · `agg_search_daily` | 첫 주(7/13~7/19) 배정 점검(기기 수 SRM, 받은 랭킹 버전), 실험 전 2주(6/29~7/12) A/A 비교, 가드레일 감시, 로그 품질(GA 수집률·고아 클릭) |
 | 7 | `ab-ranker-v2` | 실험 · 결과 보고 · E1 | `exp_search_ranker_request` | 2주 결과: 지표별 대조·실험·95% 구간·p·Holm p·기준·판정, 요청 독립 단순 검정 vs 기기 단위 비교, 일별 검색 성공률, 의도 유형·플랫폼 세그먼트, 결정 |
-| 8 | `issue-reindex-0901` | 운영 이슈 · 이슈 · I1 | `agg_search_daily` · `lst_search_query_daily` · `lst_eval_batch_weekly` | 회귀 전(8/29~8/31) · 중(9/1~9/4) · 핫픽스 후(9/5~9/8) 결과 0건 비율·검색 성공률(전체·상권·상권 외), 회귀 주 실패 검색어, 9/7 주 배치 진척·마감 위험. `전후 비교(인과 아님)` |
+| 8 | `issue-reindex-0901` | 운영 이슈 · 이슈 · I1 | `agg_search_daily` · `lst_search_query_daily` · `lst_eval_batch_weekly` · `lst_eval_query_batch` | 9/14 시점(작성일 별도 표기). 원인·감지 시점(9/1 일 결과 0건 비율 vs 직전 7일, 일·주 단위 실패 검색어), 회귀 전(8/29~8/31) · 중(9/1~9/4) · 핫픽스 후(9/5~9/8) 결과 0건 비율·검색 성공률(전체·상권·상권 외), 회귀 주 실패 검색어, 회귀 검증 결과(9/8 배치 상위 3위 관련 비율 vs 같은 상위 검색어의 회귀 전 정기 배치), 9/7 주 배치 진척·마감 위험. `전후 비교(인과 아님)` |
 
 - 한 단계의 칸 순서: 한 줄 결론 → 배경·질문 → 무엇을 바꿨나(발견은 무엇을 정했나, 이슈는 무엇이 바뀌었나) → 설계 → 결과 → 해석 → 한계 → 데이터셋 구성(경로·그레인·지표별 분자·분모 열·기간 규칙·기간 내 마트 행 수·재현 SQL `bigquery/reports/*.sql` 링크·기간 내 집계 표 + CSV 내려받기) → 대시보드에서 보기(딥링크). 설계서·진행 점검은 그 시점에 쓸 수 있는 칸만 둔다. 방어용 예상 질문 칸은 두지 않는다(설계 근거는 설계서 본문에)
 - 단계 id 는 묶음으로 바꾸기 전 보고서 주소와 같다(`r=ab-ranker-v2` 등). 옛 주소 `?tab=search&view=ranker`(검색 탭 랭킹 실험 보기)는 `?page=reports&r=ab-ranker-v2` 로 넘긴다

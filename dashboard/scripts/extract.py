@@ -45,6 +45,7 @@ LAZY = [
     "lst_search_query_daily",
     "exp_search_ranker_request",
     "ml_ranker_pair_eval",
+    "lst_eval_query_batch",
 ]
 
 # agg_traffic_person_daily.bin 비트 배치: (필드, 워드, 시작 비트, 비트 수). 리틀엔디언 Uint32 2개 = 행당 8바이트.
@@ -192,6 +193,21 @@ TABLES: dict[str, tuple[list[str], list[str]]] = {
             "days_to_due",
         ],
         ["week_start", "batch_id"],
+    ),
+    "lst_eval_query_batch": (
+        [
+            "batch_id",
+            "requester",
+            "purpose",
+            "created_date",
+            "query_norm",
+            "query_source",
+            "tasks",
+            "relevant_tasks",
+            "top3_tasks",
+            "top3_relevant_tasks",
+        ],
+        ["batch_id", "query_norm"],
     ),
     "agg_traffic_daily": (
         [
@@ -466,6 +482,7 @@ STRING_COLS = {
     "rater_id",
     "batch_id",
     "purpose",
+    "query_source",
     "created_date",
     "due_date",
     "request_id",

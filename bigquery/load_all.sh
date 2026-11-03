@@ -248,7 +248,7 @@ if want 7; then
            agg_revenue_daily agg_member_subscription_daily agg_venue_district_daily lst_venue_snapshot agg_summary_monthly \
            agg_venue_contract_monthly coh_venue_contract_monthly coh_member_subscription_monthly \
            agg_funnel_audience_weekly agg_funnel_path_weekly agg_traffic_person_daily \
-           agg_search_daily lst_search_query_daily exp_search_ranker_request agg_eval_ops_weekly lst_eval_rater_weekly lst_eval_batch_weekly \
+           agg_search_daily lst_search_query_daily exp_search_ranker_request agg_eval_ops_weekly lst_eval_rater_weekly lst_eval_batch_weekly lst_eval_query_batch \
            ml_ranker_pair_eval ml_ranker_query_eval ml_ranker_feature; do
     run_sql 7 "marts.$m" "$SQL/marts/$m.sql" "marts.$m"
   done

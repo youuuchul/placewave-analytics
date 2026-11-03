@@ -126,6 +126,24 @@ const phase = [['2026-08-29', '2026-08-31'], ['2026-09-01', '2026-09-04'], ['202
   ]
 })
 
+// I1 회귀 검증 — 배치 × 검색어 관련도 원자료에서 과제 단위로 다시 묶는다(화면 reports/I1.tsx 와 따로 구현)
+const eqb = JSON.parse(readFileSync(`${DATA}${index.files.lst_eval_query_batch}`, 'utf8'))
+const regB = eqb.filter((r) => r.requester === 'search' && r.purpose === 'adhoc' && r.created_date === '2026-09-08')
+const headQ = new Set(regB.filter((r) => r.query_source === 'head').map((r) => r.query_norm))
+const t3 = (rows) => {
+  let n = 0, k = 0
+  for (const r of rows) { n += r.top3_tasks; k += r.top3_relevant_tasks }
+  return [n0(n), n0(k), pct(k / n)]
+}
+const byBatch = new Map()
+for (const r of eqb) if (r.requester === 'search' && r.purpose === 'train' && r.created_date >= '2026-08-17' && r.created_date <= '2026-08-31' && headQ.has(r.query_norm))
+  byBatch.set(r.batch_id, [...(byBatch.get(r.batch_id) ?? []), r])
+const verify = [
+  ...[...byBatch.keys()].sort().map((id) => [`상위 ${new Set(byBatch.get(id).map((r) => r.query_norm)).size}개`, ...t3(byBatch.get(id))]),
+  [`상위 ${headQ.size}개`, ...t3(regB.filter((r) => r.query_source === 'head'))],
+  [`실패 ${new Set(regB.filter((r) => r.query_source === 'failed').map((r) => r.query_norm)).size}개`, ...t3(regB.filter((r) => r.query_source === 'failed'))],
+]
+
 // E1 설계서 — 기준선 6/22~7/5(전부 v1): 기기·요청·세션, 지표별 기준선, 최소 검출 효과 = 2 × 2.801585 × √(기준선 분산)
 const BASE_SPAN = ['2026-06-22', '2026-07-05']
 const baseRows = exp.filter((r) => r.kst_date >= BASE_SPAN[0] && r.kst_date <= BASE_SPAN[1])
@@ -248,6 +266,12 @@ const i1rows = await page.$$eval('main table', (ts) => {
   return t ? [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())) : []
 })
 phase.forEach((col, j) => col.forEach((w, i) => eq(`I1 구간${j + 1}[${i}]`, i1rows[i]?.[j + 1] ?? '', w)))
+const i1v = await page.$$eval('main table', (ts) => {
+  const t = ts.find((el) => el.querySelector('th')?.textContent === '배치' && el.textContent.includes('상위 3위 과제'))
+  return t ? [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())) : []
+})
+eq('I1 회귀 검증 행 수', String(i1v.length), String(verify.length))
+verify.forEach((w, i) => w.forEach((v, j) => eq(`I1 회귀 검증[${i}][${j}]`, i1v[i]?.[j + 1] ?? '', v)))
 
 const rowsOf = async () =>
   (await page.$$eval('main table tbody tr', (trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())))).map((r) =>

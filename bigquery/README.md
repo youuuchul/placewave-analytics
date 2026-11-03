@@ -1,7 +1,7 @@
 <!-- 생성물: python3 bigquery/build_catalog.py 가 SQL 머리 주석에서 만든다. 직접 고치지 않는다. -->
 # bigquery — 표 카탈로그
 
-합성 이벤트 로그와 서비스 원장을 raw → staging → marts → ops 네 층으로 쌓는 SQL 모음. 표 70개, 층마다 BigQuery 데이터셋 하나. 이 문서의 모든 표 정보는 각 SQL 파일 머리 주석에서 온다.
+합성 이벤트 로그와 서비스 원장을 raw → staging → marts → ops 네 층으로 쌓는 SQL 모음. 표 71개, 층마다 BigQuery 데이터셋 하나. 이 문서의 모든 표 정보는 각 SQL 파일 머리 주석에서 온다.
 
 ```bash
 bigquery/load_all.sh                     # 적재 → 정제 → 마트 → 검사 → 신선도 (0~9단계)
@@ -32,7 +32,7 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 
 | 등급 | 규칙 | 표 수 | 어시스턴트 |
 |---|---|---:|---|
-| 인증 | 차단 검사(대조·무결성)가 걸린 마트 | 17 | 노출 |
+| 인증 | 차단 검사(대조·무결성)가 걸린 마트 | 18 | 노출 |
 | 표준 | staging 전부 | 17 | 노출 |
 | 도메인 | 그 밖의 마트 | 13 |  |
 | 원천 | 원천 적재 | 20 |  |
@@ -57,9 +57,9 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 | **search_log**<br>검색 서버 요청 로그 (합성)<br>원천 · search | 검색 요청 1건 | request_id | requested_at / 없음 | data/raw/search_log.ndjson.gz (generator/generate.py 세션 시뮬레이션 출력). GA search 이벤트의 search_id 파라미터와 같은 키, ga_session_id 로 세션 연결 | staging.int_search_request, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
 | **search_click_log**<br>검색 서버 클릭 로그 (합성)<br>원천 · search | 검색 결과 클릭 1건 | (request_id, clicked_at) | clicked_at / 없음 | data/raw/search_click_log.csv (generator/generate.py 세션 시뮬레이션 출력). 클릭 추적 엔드포인트 기록 | staging.int_search_request, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
 | **eval_raters**<br>평가 도구 평가자 스냅샷 (합성)<br>원천 · eval | 평가자 1명 | rater_id | 없음 / 없음 | data/raw/eval_raters.csv (generator/search_eval.py 출력) | staging.int_eval_label |  | [raw_tables.sql](schema/raw_tables.sql) |
-| **eval_batches**<br>평가 도구 배치 스냅샷 (합성)<br>원천 · eval | 배치 1건 | batch_id | 없음 / 없음 | data/raw/eval_batches.csv (generator/search_eval.py 출력). 요청 부서·목적·지침 버전·목표·마감·우선순위 | staging.int_eval_label, marts.lst_eval_batch_weekly, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
-| **eval_queries**<br>평가 배치에 편입된 검색어 (합성)<br>원천 · eval | 배치 × 검색어 | (batch_id, query_norm) | 없음 / 없음 | data/raw/eval_queries.csv (generator/search_eval.py 출력). 출처 failed / head / random / promoted | marts.lst_search_query_daily, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
-| **eval_tasks**<br>평가 도구 과제 스냅샷 (합성)<br>원천 · eval | 검색어 × 후보 과제 1건 | task_id | 없음 / 없음 | data/raw/eval_tasks.csv (generator/search_eval.py 출력). 정답셋 과제는 정답 등급 포함 | staging.int_eval_label, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
+| **eval_batches**<br>평가 도구 배치 스냅샷 (합성)<br>원천 · eval | 배치 1건 | batch_id | 없음 / 없음 | data/raw/eval_batches.csv (generator/search_eval.py 출력). 요청 부서·목적·지침 버전·목표·마감·우선순위 | staging.int_eval_label, marts.lst_eval_batch_weekly·lst_eval_query_batch, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
+| **eval_queries**<br>평가 배치에 편입된 검색어 (합성)<br>원천 · eval | 배치 × 검색어 | (batch_id, query_norm) | 없음 / 없음 | data/raw/eval_queries.csv (generator/search_eval.py 출력). 출처 failed / head / random / promoted | marts.lst_search_query_daily·lst_eval_query_batch, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
+| **eval_tasks**<br>평가 도구 과제 스냅샷 (합성)<br>원천 · eval | 검색어 × 후보 과제 1건 | task_id | 없음 / 없음 | data/raw/eval_tasks.csv (generator/search_eval.py 출력). 정답셋 과제는 정답 등급 포함 | staging.int_eval_label, marts.lst_eval_query_batch, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
 | **eval_labels**<br>평가 도구 라벨 스냅샷 (합성)<br>원천 · eval | 라벨 1건 | label_id | 없음 / 없음 | data/raw/eval_labels.csv (generator/search_eval.py 출력). 재작업 라벨 포함 | staging.int_eval_label, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
 | **ml_query_parse**<br>검색어 해석 결과 (순위 모델 작업 산출)<br>원천 · ranker | 검색어 1개 | query_norm | 없음 / 없음 | data/model/ml_query_parse.csv (ranker/train.py 출력). staging.int_search_request·int_ranker_train_pair 의 검색어를 동의어 사전·staging.dim_venue 공간명으로 해석 | marts.ml_ranker_pair_eval·ml_ranker_query_eval, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
 | **ml_ranker_scores**<br>순위 모델 오프라인 채점 (순위 모델 작업 산출)<br>원천 · ranker | 검색어 × 후보 1쌍 (해석된 검색어만) | (query_norm, item_type, item_id) | 없음 / 없음 | data/model/ml_ranker_scores.csv (ranker/train.py 출력). staging.int_ranker_train_pair·dim_venue·dim_event 로 5묶음 교차 검증 학습·채점 | marts.ml_ranker_pair_eval, ops.reconciliation |  | [raw_tables.sql](schema/raw_tables.sql) |
@@ -83,7 +83,7 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 | **fct_order**<br>주문 원장 정리 (티켓 신청 + 구독 결제)<br>표준 · order | 주문 1건 = 티켓 신청 1건(kind ticket) 또는 구독 결제 1건(kind subscription) | order_id | applied_date / kind, event_id | raw.db_applications, raw.db_payments, raw.db_events, staging.int_venue_contract_day (개최일 공간 요금제 → 수수료 등급), staging.map_revenue_fee_rate (등급별 수수료율) | staging.dim_event·int_ranker_train_pair, marts.lst_event_daily·lst_venue_daily·agg_summary_monthly·agg_revenue_daily·agg_member_subscription_daily·lst_venue_snapshot, ops.reconciliation | R5·R6·I4·C9·C14 | [06_fct_order.sql](sql/06_fct_order.sql) |
 | **fct_venue_contract_change**<br>파트너 계약 요금제 변경 이력<br>표준 · venue | 요금제 변경 1건 | change_id | 없음 / contract_id | raw.db_venue_contract_changes, staging.dim_venue_contract (계약 기간) | staging.int_venue_contract_day, marts.agg_venue_contract_monthly |  | [06_fct_venue_contract_change.sql](sql/06_fct_venue_contract_change.sql) |
 | **int_venue_contract_day**<br>파트너 계약 활성일 (요금제 변경 반영)<br>표준 · venue | 계약 × 활성일(KST) | (contract_id, kst_date) | kst_date / venue_id | staging.dim_venue_contract (계약 기간), staging.fct_venue_contract_change (요금제 변경) | staging.fct_order·dim_venue, marts.agg_revenue_daily·agg_venue_district_daily·agg_venue_contract_monthly·coh_venue_contract_monthly |  | [06_int_venue_contract_day.sql](sql/06_int_venue_contract_day.sql) |
-| **int_eval_label**<br>평가 라벨 단일 원본<br>표준 · eval | 라벨 1건 | label_id | kst_date / batch_id, rater_id | raw.eval_labels·eval_tasks·eval_batches·eval_raters | marts.agg_eval_ops_weekly·lst_eval_rater_weekly·lst_eval_batch_weekly, staging.int_ranker_train_pair, ops.reconciliation | C18·C19·I7 | [07_int_eval_label.sql](sql/07_int_eval_label.sql) |
+| **int_eval_label**<br>평가 라벨 단일 원본<br>표준 · eval | 라벨 1건 | label_id | kst_date / batch_id, rater_id | raw.eval_labels·eval_tasks·eval_batches·eval_raters | marts.agg_eval_ops_weekly·lst_eval_rater_weekly·lst_eval_batch_weekly·lst_eval_query_batch, staging.int_ranker_train_pair, ops.reconciliation | C18·C19·I7 | [07_int_eval_label.sql](sql/07_int_eval_label.sql) |
 | **int_search_request**<br>검색 요청 단일 원본 (서버 요청 로그 + 서버 클릭 로그)<br>표준 · search | 서버 검색 요청 1건 | request_id | kst_date / query_norm | raw.search_log·search_click_log, staging.fct_traffic_event·int_traffic_session·int_traffic_person_day | marts.agg_search_daily·lst_search_query_daily·exp_search_ranker_request·ml_ranker_query_eval, raw.ml_query_parse, ops.reconciliation | C16·C17·C21·R12·I5·I6·I9 | [07_int_search_request.sql](sql/07_int_search_request.sql) |
 | **int_ranker_train_pair**<br>순위 모델 학습·평가 쌍<br>표준 · ranker | 검색어 × 후보(공간·행사) 1쌍 | (query_norm, item_type, item_id) | 없음 / 없음 | staging.int_eval_label (최종 라벨), staging.dim_event (행사의 개최 공간), staging.fct_order (인기 = 학습 마감 전 티켓 신청) | raw.ml_query_parse·ml_ranker_scores·ml_ranker_features (ranker/train.py 가 읽어 해석·학습·채점), marts.ml_ranker_pair_eval, ops.reconciliation | C22·C23 | [08_int_ranker_train_pair.sql](sql/08_int_ranker_train_pair.sql) |
 
@@ -113,6 +113,7 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 | **coh_venue_contract_monthly**<br>파트너 계약 시작 월 코호트 유지<br>도메인 · venue | 코호트 월(계약 시작 월) × 경과 월(0~12) | (cohort_month, month_offset) | DATE_TRUNC(cohort_month, MONTH) / 없음 | staging.dim_venue_contract (시작일·스냅샷 기준일), staging.int_venue_contract_day (확인일 활성·요금) | 공간 탭 계약 코호트 히트맵 |  | [coh_venue_contract_monthly.sql](sql/marts/coh_venue_contract_monthly.sql) |
 | **exp_search_ranker_request**<br>랭킹 A/B 실험 요청 단위 마트<br>인증 · search | 서버 검색 요청 1건 (세션 시작일 2026-06-22 ~ 07-26) | request_id | kst_date / arm | staging.int_search_request | 보고서 실험 설계서(6/22~7/5 기준선)·진행 점검(6/29~7/12 실험 전 비교, 7/13~7/19 배정 점검)·결과 보고(7/13~7/26). ops.reconciliation | I9 | [exp_search_ranker_request.sql](sql/marts/exp_search_ranker_request.sql) |
 | **lst_eval_batch_weekly**<br>배치 진척 주간 스냅샷<br>인증 · eval | 주(월요일 시작) × batch_id. 배치 생성 주부터 완료 주(또는 마지막 관측 주)까지 | (week_start, batch_id) | week_start / requester | staging.int_eval_label, raw.eval_batches | 보고서 라벨링 운영 단계 목표 대비 진척·마감 위험 배치·배치 표, 재색인 회귀 단계 대응 주 배치. ops.reconciliation | I7 | [lst_eval_batch_weekly.sql](sql/marts/lst_eval_batch_weekly.sql) |
+| **lst_eval_query_batch**<br>배치 검색어별 라벨 관련도<br>인증 · eval | 배치 × 검색어 | (batch_id, query_norm) | 없음 / requester | staging.int_eval_label, raw.eval_tasks·eval_queries·eval_batches | 보고서 재색인 회귀 단계 회귀 검증 결과. ops.reconciliation | C24 | [lst_eval_query_batch.sql](sql/marts/lst_eval_query_batch.sql) |
 | **lst_eval_rater_weekly**<br>평가자별 주간 집계<br>도메인 · eval | 주(월요일 시작) × rater_id × requester | 이 세 열 | week_start / rater_id | staging.int_eval_label | 보고서 라벨링 운영 단계 활동 평가자·평가자 표·처리량 × 정확도 산점도·기준 미달 평가자, 평가 지침 개정 단계 |  | [lst_eval_rater_weekly.sql](sql/marts/lst_eval_rater_weekly.sql) |
 | **lst_event_daily**<br>행사별 일 마트 (리스트 집계)<br>도메인 · event | 일(KST) × 행사 | (kst_date, event_id) | kst_date / event_id | staging.fct_traffic_event·int_traffic_session (조회 흐름, 세션 시작일·사람 단위), staging.fct_order (원장, 신청일 기준), staging.dim_event (속성) | 행사 리스트, 행사 결제 퍼널 (상세 조회 → 신청 화면 → 신청 → 결제), ops.reconciliation. 세그먼트 축 없음 |  | [lst_event_daily.sql](sql/marts/lst_event_daily.sql) |
 | **lst_search_query_daily**<br>검색어별 일 집계<br>도메인 · search | 일(KST) × query_norm × channel1 × device_platform × member_seg | 이 다섯 열 | kst_date / query_norm | staging.int_search_request, raw.eval_queries | 검색 탭 실패 검색어 표, 보고서 실패 검색어 발견·재색인 회귀 |  | [lst_search_query_daily.sql](sql/marts/lst_search_query_daily.sql) |
@@ -128,7 +129,7 @@ python3 bigquery/build_catalog.py        # 이 문서 재생성 (주석·본문�
 |---|---|---|---|---|---|---|---|
 | **build_log**<br>파이프라인 실행 기록 (없을 때만 만든다. 기록은 누적된다)<br>운영 · ops | 실행 1회 × 단계(SQL 파일 1개) | (run_id, step, step_name) | DATE(started_at) / 없음 | load_all.sh 가 단계마다 1행 추가 | 파이프라인 상태 확인, bigquery/README.md 마지막 실행 요약 |  | [00_ops_tables.sql](sql/00_ops_tables.sql) |
 | **freshness**<br>표별 신선도 (전체 교체)<br>운영 · ops | 표 1개 | (dataset_name, table_name) | 없음 / 없음 | 각 데이터셋 __TABLES__ (행 수·변경 시각), INFORMATION_SCHEMA.PARTITIONS (마지막 파티션) | 파이프라인 상태 확인 (화면 소비 없음) |  | [09_freshness.sql](sql/09_freshness.sql) |
-| **reconciliation**<br>대조·범위·무결성 검사 결과 (행 추가)<br>운영 · ops | 실행 1회 × 검사 항목 | (run_id, check_id) | DATE(checked_at) / 없음 | raw.db_payments·db_applications·db_subscriptions·db_venues, staging.fct_traffic_event·int_traffic_session·int_traffic_person_day·fct_order·fct_ads_spend·dim_venue_contract, marts.agg_traffic_daily·coh_traffic_weekly·agg_traffic_channel_daily·agg_traffic_weekly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily, marts.agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily·lst_event_daily·lst_venue_snapshot·agg_venue_contract_monthly, raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search_request·int_eval_label, marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly, staging.int_ranker_train_pair, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ml_ranker_pair_eval·ml_ranker_query_eval·ml_ranker_feature | load_all.sh 8단계(차단 검사가 하나라도 실패하면 exit 1), dashboard/scripts/extract.py(마지막 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출 거부) |  | [reconciliation.sql](checks/reconciliation.sql) |
+| **reconciliation**<br>대조·범위·무결성 검사 결과 (행 추가)<br>운영 · ops | 실행 1회 × 검사 항목 | (run_id, check_id) | DATE(checked_at) / 없음 | raw.db_payments·db_applications·db_subscriptions·db_venues, staging.fct_traffic_event·int_traffic_session·int_traffic_person_day·fct_order·fct_ads_spend·dim_venue_contract, marts.agg_traffic_daily·coh_traffic_weekly·agg_traffic_channel_daily·agg_traffic_weekly·agg_funnel_audience_weekly·agg_funnel_path_weekly·agg_traffic_person_daily, marts.agg_revenue_daily·agg_member_subscription_daily·agg_venue_district_daily·lst_event_daily·lst_venue_snapshot·agg_venue_contract_monthly, raw.search_log·search_click_log·eval_queries·eval_labels·eval_tasks·eval_batches, staging.int_search_request·int_eval_label, marts.agg_search_daily·exp_search_ranker_request·agg_eval_ops_weekly·lst_eval_batch_weekly·lst_eval_query_batch, staging.int_ranker_train_pair, raw.ml_query_parse·ml_ranker_scores·ml_ranker_features, marts.ml_ranker_pair_eval·ml_ranker_query_eval·ml_ranker_feature | load_all.sh 8단계(차단 검사가 하나라도 실패하면 exit 1), dashboard/scripts/extract.py(마지막 실행에 차단 실패가 있거나 그 뒤 1~7단계가 다시 돌았으면 추출 거부) |  | [reconciliation.sql](checks/reconciliation.sql) |
 
 ## 계보
 
@@ -200,6 +201,7 @@ flowchart LR
     marts_coh_venue_contract_monthly["coh_venue_contract_monthly"]
     marts_exp_search_ranker_request["exp_search_ranker_request"]
     marts_lst_eval_batch_weekly["lst_eval_batch_weekly"]
+    marts_lst_eval_query_batch["lst_eval_query_batch"]
     marts_lst_eval_rater_weekly["lst_eval_rater_weekly"]
     marts_lst_event_daily["lst_event_daily"]
     marts_lst_search_query_daily["lst_search_query_daily"]
@@ -313,6 +315,10 @@ flowchart LR
   staging_int_search_request --> marts_exp_search_ranker_request
   raw_eval_batches --> marts_lst_eval_batch_weekly
   staging_int_eval_label --> marts_lst_eval_batch_weekly
+  raw_eval_batches --> marts_lst_eval_query_batch
+  raw_eval_queries --> marts_lst_eval_query_batch
+  raw_eval_tasks --> marts_lst_eval_query_batch
+  staging_int_eval_label --> marts_lst_eval_query_batch
   staging_int_eval_label --> marts_lst_eval_rater_weekly
   staging_dim_event --> marts_lst_event_daily
   staging_fct_order --> marts_lst_event_daily
@@ -411,6 +417,7 @@ flowchart LR
 | 7 | marts.agg_eval_ops_weekly | [sql/marts/agg_eval_ops_weekly.sql](sql/marts/agg_eval_ops_weekly.sql) |
 | 7 | marts.lst_eval_rater_weekly | [sql/marts/lst_eval_rater_weekly.sql](sql/marts/lst_eval_rater_weekly.sql) |
 | 7 | marts.lst_eval_batch_weekly | [sql/marts/lst_eval_batch_weekly.sql](sql/marts/lst_eval_batch_weekly.sql) |
+| 7 | marts.lst_eval_query_batch | [sql/marts/lst_eval_query_batch.sql](sql/marts/lst_eval_query_batch.sql) |
 | 7 | marts.ml_ranker_pair_eval | [sql/marts/ml_ranker_pair_eval.sql](sql/marts/ml_ranker_pair_eval.sql) |
 | 7 | marts.ml_ranker_query_eval | [sql/marts/ml_ranker_query_eval.sql](sql/marts/ml_ranker_query_eval.sql) |
 | 7 | marts.ml_ranker_feature | [sql/marts/ml_ranker_feature.sql](sql/marts/ml_ranker_feature.sql) |
@@ -437,7 +444,7 @@ flowchart LR
 | C13 | 대조 | 기준일 파트너 공간: 상권 마트 vs 공간 스냅샷 | 0 |  | 0.0 | 통과 |
 | C15 | 대조 | 월말 계약: 계약 월 마트 vs 계약 차원 | 0 | agg_venue_contract_monthly, agg_venue_district_daily | 0.0 | 통과 |
 
-### 층 보존: 층을 지나며 빠지거나 겹친 행이 없는가 (차단 13개)
+### 층 보존: 층을 지나며 빠지거나 겹친 행이 없는가 (차단 14개)
 
 | ID | 종류 | 이름 | 통과 기준 | 대상 표 | 최근 관측 | 판정 |
 |---|---|---|---|---|---|---|
@@ -454,6 +461,7 @@ flowchart LR
 | C19 | 대조 | 정답셋 성분: 원천 재집계 vs 주간 마트 (첫 제출 라벨 수 + 정답 수) | 0 | int_eval_label, agg_eval_ops_weekly | 0.0 | 통과 |
 | C22 | 대조 | 순위 모델 채점: 해석된 검색어의 학습 쌍 vs 채점 결과 (+ 키 불일치) | 0 | int_ranker_train_pair | 0.0 | 통과 |
 | C23 | 대조 | 순위 모델 평가 마트: 학습 쌍 vs ml_ranker_pair_eval (행 + 정답 등급 합) | 0 | int_ranker_train_pair, ml_ranker_pair_eval | 0.0 | 통과 |
+| C24 | 대조 | 배치 검색어 관련도: 원천 완료 과제·관련 과제 vs lst_eval_query_batch | 0 | lst_eval_query_batch | 0.0 | 통과 |
 
 ### 무결성: 규칙을 어긴 행이 0인가 (차단 12개)
 
@@ -489,7 +497,7 @@ flowchart LR
 
 ## 마지막 실행
 
-검사 run `20261103T032512Z` (2026-11-03 12:25 KST): 차단 36/36 통과, 경보 10개 중 범위 밖 0
+검사 run `20261103T063711Z` (2026-11-03 15:37 KST): 차단 37/37 통과, 경보 10개 중 범위 밖 0
 
 단계별 마지막 기록 (`ops.build_log`, 시각 KST):
 
@@ -543,6 +551,7 @@ flowchart LR
 | 7 | marts.ml_ranker_query_eval | 20261101T184603Z | 2026-11-02 03:46 | 5 | 505 | 174,925 | ok |
 | 7 | marts.ml_ranker_feature | 20261101T184603Z | 2026-11-02 03:46 | 5 | 14 | 873 | ok |
 | 7 | marts.lst_venue_snapshot | 20261103T032512Z | 2026-11-03 12:25 | 8 | 1,800 | 644,329,399 | ok |
-| 8 | ops.reconciliation | 20261103T032512Z | 2026-11-03 12:25 | 7 | 0 | 783,592,001 | ok |
-| 9 | ops.freshness | 20261103T032512Z | 2026-11-03 12:26 | 12 | 67 | 31,461,634 | ok |
+| 7 | marts.lst_eval_query_batch | 20261103T063658Z | 2026-11-03 15:37 | 5 | 5,132 | 4,777,151 | ok |
+| 8 | ops.reconciliation | 20261103T063711Z | 2026-11-03 15:37 | 7 | 0 | 786,941,995 | ok |
+| 9 | ops.freshness | 20261103T063738Z | 2026-11-03 15:37 | 11 | 68 | 31,461,634 | ok |
 

@@ -111,7 +111,7 @@
 -- 키: batch_id
 -- 파티션·클러스터: 없음 / 없음
 -- 원천: data/raw/eval_batches.csv (generator/search_eval.py 출력). 요청 부서·목적·지침 버전·목표·마감·우선순위
--- 소비: staging.int_eval_label, marts.lst_eval_batch_weekly, ops.reconciliation
+-- 소비: staging.int_eval_label, marts.lst_eval_batch_weekly·lst_eval_query_batch, ops.reconciliation
 -- 도메인: eval
 
 -- 표: raw.eval_queries — 평가 배치에 편입된 검색어 (합성)
@@ -119,7 +119,7 @@
 -- 키: (batch_id, query_norm)
 -- 파티션·클러스터: 없음 / 없음
 -- 원천: data/raw/eval_queries.csv (generator/search_eval.py 출력). 출처 failed / head / random / promoted
--- 소비: marts.lst_search_query_daily, ops.reconciliation
+-- 소비: marts.lst_search_query_daily·lst_eval_query_batch, ops.reconciliation
 -- 도메인: eval
 
 -- 표: raw.eval_tasks — 평가 도구 과제 스냅샷 (합성)
@@ -127,7 +127,7 @@
 -- 키: task_id
 -- 파티션·클러스터: 없음 / 없음
 -- 원천: data/raw/eval_tasks.csv (generator/search_eval.py 출력). 정답셋 과제는 정답 등급 포함
--- 소비: staging.int_eval_label, ops.reconciliation
+-- 소비: staging.int_eval_label, marts.lst_eval_query_batch, ops.reconciliation
 -- 도메인: eval
 
 -- 표: raw.eval_labels — 평가 도구 라벨 스냅샷 (합성)

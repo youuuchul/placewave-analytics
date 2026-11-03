@@ -155,10 +155,12 @@ function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Dat
   const qL = useTable(data, 'lst_search_query_daily', id === 'issue-reindex-0901' || id === 'search-failures')
   const eL = useTable(data, 'exp_search_ranker_request', exp)
   const mL = useTable(data, 'ml_ranker_pair_eval', id === 'ranker-model')
+  const bL = useTable(data, 'lst_eval_query_batch', id === 'issue-reindex-0901')
   const search = ready(sL)
   const queries = ready(qL)
   const rows = ready(eL)
   const pairs = ready(mL)
+  const labeled = ready(bL)
   const wait = (h = 320, ...ls: Parameters<typeof waitOf>) => <Pending wait={waitOf(...ls) ?? 'loading'} h={h} />
   if (id === 'labeling-ops') return <LabelOps data={data} s={s} set={set} />
   if (id === 'guide-v2') return <X1 data={data} />
@@ -168,7 +170,7 @@ function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Dat
   if (id === 'ab-ranker-design') return rows ? <ExpDesign rows={rows} /> : wait(320, eL)
   if (id === 'ab-ranker-check') return rows && search ? <ExpCheck rows={rows} search={search} /> : wait(320, eL, sL)
   if (id === 'ab-ranker-v2') return rows ? <E1 rows={rows} /> : wait(320, eL)
-  return search && queries ? <I1 data={data} search={search} queries={queries} /> : wait(320, sL, qL)
+  return search && queries && labeled ? <I1 data={data} search={search} queries={queries} labeled={labeled} /> : wait(320, sL, qL, bL)
 }
 
 export default function Reports({ data, s, set }: Props) {

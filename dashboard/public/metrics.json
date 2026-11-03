@@ -2040,6 +2040,21 @@
         "agg_eval_ops_weekly.tasks_completed"
       ],
       "why": "주간 처리량을 과제 단위로 본 값"
+    },
+    {
+      "id": "L13",
+      "name": "상위 3위 관련 비율",
+      "tab": "evalops",
+      "group": "eval",
+      "definition": "배치가 읽은 서버 로그에서 노출 순위 1~3이던 완료 과제 중 평가자 최종 등급 평균을 반올림해 2(관련) 이상인 과제의 비중. 배치 생성일 기준, 비교는 같은 검색어끼리",
+      "formula": "Σ top3_relevant_tasks ÷ Σ top3_tasks",
+      "unit": "과제",
+      "denominator": "상위 3위 완료 과제",
+      "mart_columns": [
+        "lst_eval_query_batch.top3_relevant_tasks",
+        "lst_eval_query_batch.top3_tasks"
+      ],
+      "why": "결과가 나오는지가 아니라 나온 결과가 맞는지. 재색인 회귀 보고서의 회귀 검증에서 본다"
     }
   ],
   "axes": [
