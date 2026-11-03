@@ -35,7 +35,7 @@ LAYER_TITLE = {
     "marts": "marts — 화면용 지표·리스트",
     "ops": "ops — 실행 기록·검사·신선도",
 }
-FIELDS = ["표", "1행", "키", "파티션·클러스터", "원천", "소비", "검사"]
+FIELDS = ["표", "1행", "키", "파티션·클러스터", "원천", "소비", "검사", "도메인"]
 REQUIRED = FIELDS[:6]
 TOKEN = re.compile(r"\b(raw|staging|marts|ops)\.([a-z][a-z0-9_]*(?:·[a-z][a-z0-9_]*)*)")
 CHECK_ID = re.compile(r"^[CRI]\d+[a-z]?$")
@@ -55,6 +55,29 @@ CHECK_GROUPS: list[tuple[str, list[str]]] = [
 # 이름 규칙: 표 = {유형}_{도메인}_{주제}_{그레인}, BOOL 열 = is_/has_/did_ 접두. raw·ops 는 대상 아님(원천 이름 유지).
 TABLE_PREFIX = {"staging": ("map_", "fct_", "dim_", "int_"), "marts": ("agg_", "lst_", "coh_", "exp_", "ml_")}
 BOOL_PREFIX = ("is_", "has_", "did_")
+DDL_COL = re.compile(
+    r"^\s+([a-z][a-z0-9_]*)\s+(BOOL|DATE|DATETIME|TIMESTAMP|INT64|FLOAT64|NUMERIC|STRING|ARRAY|STRUCT)\b(?!\s*\()", re.M
+)
+DATE_NAME = re.compile(r"^(kst_date|month|week_start|\w+_(date|week|month))$")
+# 도메인: staging·marts 는 이름 두 번째 토큰, raw 는 머리 주석 '도메인:', ops 는 ops.
+DOMAINS = (
+    "traffic",
+    "funnel",
+    "member",
+    "venue",
+    "event",
+    "order",
+    "revenue",
+    "ads",
+    "search",
+    "eval",
+    "ranker",
+    "summary",
+)
+# 등급: raw = 원천, staging = 표준, 차단 검사가 걸린 마트 = 인증, 나머지 마트 = 도메인.
+# 질의 어시스턴트는 인증·표준만 본다(agent_exposed).
+TIERS = {"certified": "인증", "standard": "표준", "domain": "도메인", "raw": "원천", "ops": "운영"}
+AGENT_TIERS = ("certified", "standard")
 KEY_COUNT = {"두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9}
 
 
@@ -298,18 +321,58 @@ def validate(tables: dict[str, Table], checks: list[dict[str, str]], steps, erro
     naming(tables, errors)
 
 
+def domain_of(t: Table) -> str:
+    if t.layer == "raw":
+        return t.fields.get("도메인", "")
+    if t.layer == "ops":
+        return "ops"
+    return t.short.split("_")[1]
+
+
+def tier_of(t: Table, blocking: set[str]) -> str:
+    if t.layer in ("raw", "ops"):
+        return t.layer
+    if t.layer == "staging":
+        return "standard"
+    return "certified" if set(check_ids(t)) & blocking else "domain"
+
+
+def check_ids(t: Table) -> list[str]:
+    return [c for c in re.split(r"[·,\s]+", t.fields.get("검사", "").strip()) if c]
+
+
+def col_rule(name: str, typ: str) -> str | None:
+    """architecture.md §5 명명·타입 규칙 위반이면 사유를 돌려준다."""
+    if typ == "BOOL" and not name.startswith(BOOL_PREFIX):
+        return f"BOOL 은 접두 {BOOL_PREFIX}"
+    if name.endswith("_at") != (typ == "TIMESTAMP"):
+        return "시각은 *_at TIMESTAMP"
+    if typ == "DATE" and not DATE_NAME.match(name):
+        return "날짜는 kst_date · *_date · *_week · *_month · week_start · month"
+    if name.endswith("_amount") and typ != "INT64":
+        return "금액 *_amount 는 INT64 원"
+    if name == "kst_hour" and typ != "INT64":
+        return "kst_hour 는 INT64"
+    return None
+
+
 def naming(tables: dict[str, Table], errors: list[str]) -> None:
-    """staging·marts 표 이름 접두와 DDL 의 BOOL 열 접두를 검사한다."""
+    """표 이름 접두·도메인과 staging·marts DDL 열의 명명·타입 규칙을 검사한다."""
     for t in tables.values():
+        if ("도메인" in t.fields) != (t.layer == "raw"):
+            errors.append(f"{t.rel}: {t.name} '도메인:' 머리 주석은 raw 표에 필수, 다른 층에는 두지 않는다")
+        if t.layer != "ops" and domain_of(t) not in DOMAINS:
+            errors.append(f"{t.rel}: {t.name} 도메인 {domain_of(t)!r} 이 {DOMAINS} 밖")
         allowed = TABLE_PREFIX.get(t.layer)
         if allowed is None:
             continue
         if not t.short.startswith(allowed):
             errors.append(f"{t.rel}: 표 이름 {t.name} 이 {t.layer} 접두 {allowed} 밖")
         code = strip_comments(t.file.read_text())
-        for col in re.findall(r"^\s+(\w+)\s+BOOL\b", code, re.M):
-            if not col.startswith(BOOL_PREFIX):
-                errors.append(f"{t.rel}: {t.name} BOOL 열 {col} 이 접두 {BOOL_PREFIX} 밖")
+        for col, typ in DDL_COL.findall(code):
+            reason = col_rule(col, typ)
+            if reason:
+                errors.append(f"{t.rel}: {t.name} 열 {col} {typ}: {reason}")
 
 
 def live(tables: dict[str, Table], errors: list[str]) -> tuple[list[dict], list[dict]]:
@@ -411,7 +474,7 @@ def consumer_list(text: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def export_catalog(tables: dict[str, Table], errors: list[str]) -> dict | None:
+def export_catalog(tables: dict[str, Table], blocking: set[str], errors: list[str]) -> dict | None:
     """데이터 페이지 계약(docs/backlog.md §6)대로 표·컬럼 카탈로그를 만든다."""
     cols = bq_select(
         " UNION ALL ".join(
@@ -448,12 +511,16 @@ def export_catalog(tables: dict[str, Table], errors: list[str]) -> dict | None:
             )
         ]
         src = sorted(tokens(t.fields["원천"])) or re.findall(r"data/raw/[\w.]+", t.fields["원천"])
-        checks = [c for c in re.split(r"[·,\s]+", t.fields.get("검사", "").strip()) if c]
+        checks = check_ids(t)
+        tier = tier_of(t, blocking)
         out_tables.append(
             {
                 "layer": t.layer,
                 "name": t.short,
                 "description": t.desc,
+                "tier": tier,
+                "domain": domain_of(t),
+                "agent_exposed": tier in AGENT_TIERS,
                 "grain": t.fields["1행"],
                 "keys": split_keys(t, names, errors),
                 "partition": part,
@@ -510,9 +577,31 @@ def render(tables: dict[str, Table], checks, steps, build, recon, offline: bool)
     w("-- 원천: <읽는 표와 용도>")
     w("-- 소비: <이 표를 읽는 표·화면>")
     w("-- 검사: <checks/reconciliation.sql 의 검사 ID>")
+    w("-- 도메인: <raw 표만. staging·marts 는 이름 두 번째 토큰>")
     w("--")
     w("-- <규칙·메모 자유 서술>")
     w("```\n")
+
+    blocking = {c["id"] for c in checks if c["category"] != "range"}
+    tier = {t.name: tier_of(t, blocking) for t in tables.values()}
+    w("## 등급·도메인\n")
+    w(
+        "등급은 층과 검사에서 정해진다. 데이터 질의 어시스턴트는 인증·표준 표만 본다(catalog.json `agent_exposed`). "
+        f"도메인은 {' · '.join(DOMAINS)}.\n"
+    )
+    w("| 등급 | 규칙 | 표 수 | 어시스턴트 |")
+    w("|---|---|---:|---|")
+    rule = {
+        "certified": "차단 검사(대조·무결성)가 걸린 마트",
+        "standard": "staging 전부",
+        "domain": "그 밖의 마트",
+        "raw": "원천 적재",
+        "ops": "실행 기록·검사·신선도",
+    }
+    for k, label in TIERS.items():
+        n = sum(1 for v in tier.values() if v == k)
+        w(f"| {label} | {rule[k]} | {n} | {'노출' if k in AGENT_TIERS else ''} |")
+    w("")
 
     w("## 표 카탈로그\n")
     for layer in LAYERS:
@@ -523,7 +612,8 @@ def render(tables: dict[str, Table], checks, steps, build, recon, offline: bool)
         for t in rows:
             f = t.fields
             w(
-                f"| **{t.short}**<br>{cell(t.desc)} | {cell(f['1행'])} | {cell(f['키'])} "
+                f"| **{t.short}**<br>{cell(t.desc)}<br>{TIERS[tier[t.name]]} · {domain_of(t)} "
+                f"| {cell(f['1행'])} | {cell(f['키'])} "
                 f"| {cell(f['파티션·클러스터'])} "
                 f"| {cell(f['원천'])} | {cell(f['소비'])} | {cell(f.get('검사', ''))} | [{t.file.name}]({t.rel}) |"
             )
@@ -647,6 +737,7 @@ def main() -> int:
     checks = parse_checks()
     if not checks:
         errors.append("checks/reconciliation.sql: 검사 행을 읽지 못함")
+    blocking = {c["id"] for c in checks if c["category"] != "range"}
     steps = parse_steps(tables)
     validate(tables, checks, steps, errors)
 
@@ -657,7 +748,7 @@ def main() -> int:
         try:
             build, recon = live(tables, errors)
             if args.export and not errors:
-                catalog = export_catalog(tables, errors)
+                catalog = export_catalog(tables, blocking, errors)
         except RuntimeError as e:
             errors.append(f"BigQuery 조회 실패: {e}")
 

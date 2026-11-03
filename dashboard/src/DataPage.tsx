@@ -27,7 +27,12 @@ interface CatalogTable {
   checks: string[]
   sql: string
   columns: CatalogColumn[]
+  tier?: string
+  domain?: string
+  agent_exposed?: boolean
 }
+
+const TIER: Record<string, string> = { certified: '인증', standard: '표준', domain: '도메인', raw: '원천', ops: '운영' }
 
 export interface Catalog {
   built_at: string
@@ -208,10 +213,17 @@ function Detail({ t, data }: { t: CatalogTable; data: Data | null }) {
     <div className="flex min-w-0 flex-col gap-4">
       <section className="card flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="min-w-0 break-all font-mono text-[17px] font-semibold text-ink">
-            <span className="font-normal text-muted">{t.layer}.</span>
-            {t.name}
-          </h2>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="min-w-0 break-all font-mono text-[17px] font-semibold text-ink">
+              <span className="font-normal text-muted">{t.layer}.</span>
+              {t.name}
+            </h2>
+            {t.tier && (
+              <span className="text-xs text-muted">
+                {TIER[t.tier] ?? t.tier} · {t.domain}
+              </span>
+            )}
+          </div>
           <a
             href={`${REPO}/blob/main/${t.sql}`}
             target="_blank"

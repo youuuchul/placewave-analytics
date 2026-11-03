@@ -60,7 +60,9 @@
   "built_at": "…", "project": "…", "location": "…",
   "layers": ["raw", "staging", "marts", "ops"],
   "tables": [{
-    "layer": "marts", "name": "agg_traffic_daily", "description": "일 지표 마트", "grain": "일 × 세그먼트", "keys": ["kst_date", "channel1", …],
+    "layer": "marts", "name": "agg_traffic_daily", "description": "일 지표 마트",
+    "tier": "certified", "domain": "traffic", "agent_exposed": true,
+    "grain": "일 × 세그먼트", "keys": ["kst_date", "channel1", …],
     "partition": "kst_date", "cluster": ["channel1"], "rows": 3988, "size_mb": 0.4,
     "sources": ["staging.int_traffic_person_day"], "consumers": ["개요 탭", "회원 탭"], "checks": ["C3"],
     "sql": "bigquery/sql/marts/agg_traffic_daily.sql",
@@ -69,6 +71,7 @@
 }
 ```
 
+- `tier`·`domain`·`agent_exposed` 는 생성기가 정한다. 등급 = raw 원천 · staging 표준 · 차단 검사가 걸린 마트 인증 · 그 밖의 마트 도메인 · ops 운영. 도메인 = staging·marts 는 표 이름 두 번째 토큰, raw 는 머리 주석 `도메인:`. `agent_exposed` = 인증·표준(데이터 질의 어시스턴트가 보는 표).
 - **화면**: 왼쪽 층·표 목록(층별 접기), 오른쪽 선택 표의 헤더(그레인·키·파티션·원천·소비·검사·행 수·SQL 링크) → 컬럼 표 → 미리보기(마트만, `data.json` 첫 20행, 열 이름 = 컬럼 순서). raw·staging은 미리보기 없음(추출 대상 아님).
 - **완료 기준**: catalog.json 표 수 = BigQuery 실물 32개. 페이지 왕복이 대시보드 URL 상태를 보존. 폰 폭에서 목록이 상단 선택기로 접힌다.
 

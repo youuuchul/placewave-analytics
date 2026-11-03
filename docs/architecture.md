@@ -138,6 +138,7 @@
 - 플래그는 BOOL. 비트마스크·문자열 플래그를 쓰지 않는다.
 - 세그먼트 축 열 이름은 전 마트 공통: `channel1`, `device_platform`, `member_seg`.
 - 백업은 `backup` 데이터셋에만, 만료 7일.
+- 표 이름 접두·도메인, staging·marts 열의 BOOL 접두·`*_at` TIMESTAMP·날짜 이름·`*_amount` INT64·`kst_hour` INT64 는 `bigquery/build_catalog.py` 가 검사한다. 어기면 카탈로그 생성이 exit 1.
 
 ## 6. 지표의 일반 범위 (합성 데이터가 지켜야 할 자리)
 

@@ -20,8 +20,8 @@ CREATE OR REPLACE TABLE staging.int_ranker_train_pair (
   label INT64 OPTIONS(description='정답 등급 0~3 (최종 라벨 등급 평균 반올림)'),
   label_mean FLOAT64 OPTIONS(description='최종 라벨 등급 평균'),
   n_labels INT64 OPTIONS(description='최종 라벨 수 (서로 다른 평가자·배치 합)'),
-  first_labeled DATE OPTIONS(description='첫 라벨 제출일 (KST)'),
-  last_labeled DATE OPTIONS(description='마지막 라벨 제출일 (KST)'),
+  first_labeled_date DATE OPTIONS(description='첫 라벨 제출일 (KST)'),
+  last_labeled_date DATE OPTIONS(description='마지막 라벨 제출일 (KST)'),
   fold INT64 OPTIONS(description='교차 검증 묶음 0~4 (검색어 단위 해시)'),
   popularity INT64 OPTIONS(description='학습 마감 전 티켓 신청 수')
 )
@@ -40,8 +40,8 @@ pairs AS (
     CAST(ROUND(SUM(grade) / COUNT(*)) AS INT64) AS label,
     SUM(grade) / COUNT(*) AS label_mean,
     COUNT(*) AS n_labels,
-    MIN(kst_date) AS first_labeled,
-    MAX(kst_date) AS last_labeled
+    MIN(kst_date) AS first_labeled_date,
+    MAX(kst_date) AS last_labeled_date
   FROM lab
   GROUP BY 1, 2, 3
 ),
@@ -61,8 +61,8 @@ SELECT
   p.label,
   p.label_mean,
   p.n_labels,
-  p.first_labeled,
-  p.last_labeled,
+  p.first_labeled_date,
+  p.last_labeled_date,
   MOD(ABS(FARM_FINGERPRINT(p.query_norm)), 5) AS fold,
   COALESCE(IF(p.item_type = 'event', be.n, bv.n), 0) AS popularity
 FROM pairs AS p

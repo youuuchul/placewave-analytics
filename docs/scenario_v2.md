@@ -89,7 +89,7 @@
 | `agg_revenue_daily` | 일 × 종류 | `kst_date, kind(ticket/subscription/b2b), partner_flag(BOOL, 티켓만·나머지 NULL), pay_count, gross_amount, discount_amount, net_amount, payers` |
 | `agg_member_subscription_daily` | 일 | `kst_date, active_subscribers, new_subscribers, churned_subscribers, mrr, subscriber_ticket_payers, subscriber_ticket_amount` |
 | `agg_venue_district_daily` | 일 × 상권 | `kst_date, region, registered_total, partner_total, new_registered, new_contracts, churned_contracts, mrr_basic, mrr_pro` |
-| `lst_venue_snapshot` | 공간 1곳 (기준일 스냅샷) | `venue_id, name, region, district, lat, lng, genre, venue_type, capacity_band, registered_at, is_partner, plan, contract_started_at, contract_ended_at, events_365d, ticket_amount_365d, detail_viewers_28d` |
+| `lst_venue_snapshot` | 공간 1곳 (기준일 스냅샷) | `venue_id, name, region, district, lat, lng, genre, venue_type, capacity_band, registered_date, is_partner, plan, contract_start_date, contract_end_date, events_365d, ticket_amount_365d, detail_viewers_28d` |
 | `agg_summary_monthly` | 월 (기존 확장) | + `ticket_amount, subscription_amount, b2b_amount, active_subscribers_eom, partner_total_eom, registered_total_eom` |
 
 기존 `agg_traffic_daily`에 `subscribers`(그날 활성 구독자 중 방문 사람), `sub_payers`(구독 결제 사람) 열 추가. `agg_traffic_person_daily` 플래그에 `32768 subscribed`(그날 구독 활성) 추가.

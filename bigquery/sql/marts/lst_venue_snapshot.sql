@@ -11,7 +11,6 @@
 --   ticket_amount_365d   결제일이 같은 창인 그 공간 행사 티켓 순매출(실결제액 - 환불)
 --   detail_viewers_28d   세션 시작일이 (기준일 - 27일) ~ 기준일인 공간 상세 조회 고유 사람 수
 -- 파트너 여부·요금제·계약일은 기준일 활성 계약(없으면 가장 최근 계약) — staging.dim_venue 규칙.
--- 날짜 열 registered_at·contract_started_at·contract_ended_at 는 화면 계약 이름을 따르되 값은 KST 날짜(DATE)다.
 
 CREATE OR REPLACE TABLE marts.lst_venue_snapshot (
   venue_id INT64 OPTIONS(description='공간 ID'),
@@ -23,11 +22,11 @@ CREATE OR REPLACE TABLE marts.lst_venue_snapshot (
   genre STRING OPTIONS(description='대표 장르'),
   venue_type STRING OPTIONS(description='공간 유형'),
   capacity_band STRING OPTIONS(description='수용 규모 S/M/L/XL'),
-  registered_at DATE OPTIONS(description='등록일 (KST)'),
+  registered_date DATE OPTIONS(description='등록일 (KST)'),
   is_partner BOOL OPTIONS(description='기준일 활성 파트너 계약 여부'),
   plan STRING OPTIONS(description='요금제 basic / pro (현재 또는 가장 최근 계약, 이력 없으면 NULL)'),
-  contract_started_at DATE OPTIONS(description='그 계약 시작일 (KST)'),
-  contract_ended_at DATE OPTIONS(description='그 계약 종료일 (KST). NULL = 진행 중 또는 이력 없음'),
+  contract_start_date DATE OPTIONS(description='그 계약 시작일 (KST)'),
+  contract_end_date DATE OPTIONS(description='그 계약 종료일 (KST). NULL = 진행 중 또는 이력 없음'),
   events_365d INT64 OPTIONS(description='기준일까지 365일 개최 행사 수'),
   ticket_amount_365d INT64 OPTIONS(description='기준일까지 365일 티켓 순매출 (원)'),
   detail_viewers_28d INT64 OPTIONS(description='기준일까지 28일 공간 상세 조회 고유 사람 수'),
@@ -79,11 +78,11 @@ SELECT
   v.genre,
   v.venue_type,
   v.capacity_band,
-  v.registered_date AS registered_at,
+  v.registered_date,
   v.is_partner,
   v.plan,
-  v.contract_start_date AS contract_started_at,
-  v.contract_end_date AS contract_ended_at,
+  v.contract_start_date,
+  v.contract_end_date,
   COALESCE(ev.n, 0) AS events_365d,
   COALESCE(amt.amount, 0) AS ticket_amount_365d,
   COALESCE(views.viewers, 0) AS detail_viewers_28d,

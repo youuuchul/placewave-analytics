@@ -287,7 +287,7 @@ export default function Spaces({ data, s, set, range }: TabProps) {
     { key: 'region', label: '상권', value: (r) => r.region },
     { key: 'genre', label: '무드', value: (r) => r.genre },
     { key: 'plan', label: '플랜', value: (r) => PLAN_LABEL[r.plan ?? ''] ?? r.plan },
-    { key: 'contract_started_at', label: '계약일', value: (r) => r.contract_started_at, render: (r) => <span className="tnum">{r.contract_started_at ?? '—'}</span> },
+    { key: 'contract_start_date', label: '계약일', value: (r) => r.contract_start_date, render: (r) => <span className="tnum">{r.contract_start_date ?? '—'}</span> },
     { key: 'events_365d', label: '행사 · 365일', value: (r) => r.events_365d, render: (r) => num(r.events_365d), num: true },
     {
       key: 'ticket_amount_365d',

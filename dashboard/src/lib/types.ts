@@ -233,11 +233,11 @@ export interface VenueRegistry {
   genre: string
   venue_type: string
   capacity_band: string
-  registered_at: string
+  registered_date: string
   is_partner: boolean
   plan: string | null
-  contract_started_at: string | null
-  contract_ended_at: string | null
+  contract_start_date: string | null
+  contract_end_date: string | null
   events_365d: number
   ticket_amount_365d: number
   detail_viewers_28d: number

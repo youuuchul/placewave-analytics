@@ -835,7 +835,9 @@ def build_v2(
         return x is not None and x[0] <= di and (x[1] is None or di < x[1])
 
     by_pid = {p.pid: p for p in people}
-    dm_index = {(r["kst_date"], r["channel1"], r["device_platform"], r["member_seg"]): r for r in out["agg_traffic_daily"]}
+    dm_index = {
+        (r["kst_date"], r["channel1"], r["device_platform"], r["member_seg"]): r for r in out["agg_traffic_daily"]
+    }
     for r in out["agg_traffic_daily"]:
         r["subscribers"] = 0
         r["sub_payers"] = 0
@@ -987,11 +989,11 @@ def build_v2(
                 "genre": v["genre"],
                 "venue_type": v["venue_type"],
                 "capacity_band": v["capacity_band"],
-                "registered_at": ds(v["registered_day"]),
+                "registered_date": ds(v["registered_day"]),
                 "is_partner": partner,
                 "plan": ([pl for d0, pl in c["segs"] if d0 <= last][-1] if c["start"] <= last else None) if c else None,
-                "contract_started_at": ds(c["start"]) if c else None,
-                "contract_ended_at": ds(c["end"]) if c and c["end"] is not None else None,
+                "contract_start_date": ds(c["start"]) if c else None,
+                "contract_end_date": ds(c["end"]) if c and c["end"] is not None else None,
                 "events_365d": v_events.get(v["venue_id"], 0),
                 "ticket_amount_365d": v_amount.get(v["venue_id"], 0),
                 "detail_viewers_28d": base * 6 + synth,
