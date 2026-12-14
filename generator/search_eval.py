@@ -30,7 +30,15 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from search_engine import PROMOTION_START, RANKER_AB_START, RANKER_V2_ALL, REINDEX_BUG, Catalog, day_no
+from search_engine import (
+    PROMOTION_START,
+    RANKER_AB_START,
+    RANKER_V2_ALL,
+    REINDEX_BUG,
+    Catalog,
+    SearchEngine,
+    day_no,
+)
 
 logger = logging.getLogger("placewave.search_eval")
 
@@ -115,6 +123,7 @@ class Builder:
     def __init__(self, cat: Catalog, log: list[dict[str, Any]], seed: int) -> None:
         self.cat = cat
         self.rng = np.random.default_rng(seed)
+        self._engine: SearchEngine | None = None
         self.log = log
         self.raters: list[dict[str, Any]] = []
         self.batches: list[dict[str, Any]] = []
@@ -175,7 +184,7 @@ class Builder:
                     seen[k] = (it["position"], r["ranker_version"])
         out = [(t, i, seen[(t, i)][0], seen[(t, i)][1]) for (t, i), _ in freq.most_common(TASKS_PER_QUERY)]
         if len(out) < TASKS_PER_QUERY:
-            vg, eg = self.cat.grades(term)
+            vg, eg = self.cat.grades(self.canonical(term))
             vvis, evis = self.cat.visible(d)
             pool = [("venue", int(self.cat.venue_id[i])) for i in np.flatnonzero(vvis & (vg >= 1))]
             pool += [("event", int(self.cat.event_id[i])) for i in np.flatnonzero(evis & (eg >= 1))]
@@ -184,9 +193,21 @@ class Builder:
             out += [(t, i, None, None) for t, i in pool[: TASKS_PER_QUERY - len(out)]]
         return out
 
+    def canonical(self, query: str) -> str:
+        """검색어 원문 → 참 등급을 계산할 정식 이름.
+
+        참 등급 규칙(Catalog.grades)은 정식 이름을 받는다. 예전에는 원문을 그대로 넘겨 전체 상호('brass signal hall')·
+        소문자 영문 상호·줄임말이 공간명 규칙으로 떨어져 모든 후보가 0 이었다(ranker/label_audit.py 로 진단).
+        검색 엔진 v2 와 같은 해석(정규화 · 동의어 · 동네 이름 · 전체 상호 · 앞부분)으로 바꾸고, 해석 못 하는 입력(오타)만 원문을 쓴다.
+        해석기는 난수를 쓰지 않으므로 별도 난수 생성기로 만들어 이 클래스의 난수 흐름을 바꾸지 않는다.
+        """
+        if self._engine is None:
+            self._engine = SearchEngine(self.cat, np.random.default_rng(0))
+        return self._engine.resolve(query, "v2") or query
+
     def true_grade(self, term: str, item_type: str, item_id: int) -> int:
-        """과제의 참 등급."""
-        vg, eg = self.cat.grades(term)
+        """과제의 참 등급(검색어는 정식 이름으로 바꿔 계산)."""
+        vg, eg = self.cat.grades(self.canonical(term))
         if item_type == "venue":
             return int(vg[self.cat.vidx[item_id]])
         return int(eg[self.cat.eidx[item_id]])

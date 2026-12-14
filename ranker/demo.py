@@ -12,7 +12,9 @@
     글자 일치 후보 = 검색한 이름이 후보의 속성 값과 같은 후보(위에서 '+' 앞까지)
 
 기존 랭킹   정식 이름과 글자가 같을 때만(QueryParser.exact) 글자 일치 후보를 인기 내림차순
-새 랭킹     해석(QueryParser.resolve)되면 후보 전체를 순위 모델(model.txt) 점수 내림차순
+새 랭킹     해석(QueryParser.resolve)되면 후보 전체를 순위 모델 점수 내림차순.
+            라벨 있는 검색어는 그 검색어를 학습에서 뺀 교차 검증 묶음 모델(artifacts/folds/fold_k.txt)로 채점해
+            NDCG 가 학습 내 값이 되지 않게 한다. 라벨 없는 검색어는 최종 모델(model.txt).
 동점        (item_type, item_id) 오름차순. ranker/train.py 와 같다
 
 학습 쌍의 후보는 그날 노출된 결과와 평가 확장 후보라 개최일이 지난 행사는 들어가지 않는다.
@@ -44,6 +46,8 @@ class Demo:
     closed: set[int]
     popularity: dict[Key, int]
     labels: dict[str, dict[Key, int]]
+    folds: dict[str, int] = field(default_factory=dict)
+    fold_boosters: list[lgb.Booster] = field(default_factory=list)
     by_venue: dict[int, list[int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -92,12 +96,15 @@ class Demo:
                     add("venue", vid, vid, False)
         return out
 
-    def scores(self, rows: list[dict[str, object]], term: str | None, intent: str) -> list[float]:
-        """원본 피처(row_features · encode)와 model.txt 로 낸 점수."""
+    def scores(
+        self, rows: list[dict[str, object]], term: str | None, intent: str, fold: int | None = None
+    ) -> list[float]:
+        """원본 피처(row_features · encode)로 낸 점수. fold 를 주면 그 묶음을 뺀 모델, 아니면 model.txt."""
         if not rows:
             return []
+        booster = self.booster if fold is None else self.fold_boosters[fold]
         x, _ = encode([row_features(r, term, intent, self.items) for r in rows], self.vocab)
-        return [float(s) for s in self.booster.predict(x)]
+        return [float(s) for s in booster.predict(x)]
 
     def label_key(self, term: str | None) -> str | None:
         """정답 등급을 읽을 검색어 = 해석된 정식 이름. 줄임말·전체 상호도 같은 정식 이름의 라벨로 잰다."""
@@ -114,11 +121,12 @@ class Demo:
         Returns:
             해석 결과, 방식별 결과 수·상위 목록·NDCG. NDCG 는 라벨 있는 후보만 순서대로 놓고 센다.
         """
-        term, intent = self.parser.resolve(q)
+        term, intent, rule = self.parser.explain(q)
         exact = self.parser.exact(q)
         cands = self.candidates(term, intent) if term is not None else []
         key = self.label_key(term)
         labels = self.labels.get(key, {}) if key else {}
+        fold = self.folds.get(key) if key else None
 
         def side(rows: list[dict[str, object]], score: list[float] | None) -> dict[str, object]:
             if score is None:
@@ -134,6 +142,8 @@ class Demo:
             shown = [labels[k] for r in ranked if (k := (str(r["item_type"]), int(r["item_id"]))) in labels]
             return {
                 "count": len(rows),
+                "labeled": len(shown),
+                "grades": [shown.count(g) for g in range(4)],
                 "ndcg": ndcg(shown or None, list(labels.values())) if labels else None,
                 "top": [
                     {
@@ -153,6 +163,8 @@ class Demo:
             "intent": intent,
             "exact": exact,
             "label_key": key,
+            "rule": rule,
+            "held_out_fold": fold,
             "before": side(before, None),
-            "after": side(cands, self.scores(cands, term, intent)),
+            "after": side(cands, self.scores(cands, term, intent, fold)),
         }

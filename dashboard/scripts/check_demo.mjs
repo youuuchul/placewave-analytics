@@ -14,4 +14,10 @@ if (!bundle.model_version) fail('search_demo.json 에 model_version 없음')
 for (const k of ['venues', 'events', 'examples']) if (!bundle[k]?.length) fail(`search_demo.json 의 ${k} 가 비어 있음`)
 const names = /^feature_names=(.*)$/m.exec(model)?.[1]
 if (names !== bundle.features.join(' ')) fail('model.txt 와 search_demo.json 의 피처 목록이 다름')
+if (!bundle.folds) fail('search_demo.json 에 folds(교차 검증 묶음 수) 없음')
+for (let k = 0; k < bundle.folds; k++) {
+  const f = `fold_${k}.txt`
+  if (!existsSync(DEMO + f)) fail(`public/demo/${f} 없음(ranker.folds → ranker.export_demo)`)
+  if (/^feature_names=(.*)$/m.exec(readFileSync(DEMO + f, 'utf8'))?.[1] !== names) fail(`${f} 의 피처 목록이 model.txt 와 다름`)
+}
 console.log(`검색 시연 파일 확인 · ${bundle.model_version} · 공간 ${bundle.venues.length} · 행사 ${bundle.events.length}`)

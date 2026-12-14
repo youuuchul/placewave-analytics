@@ -4,6 +4,9 @@
  * ranker/query.py(해석) · ranker/features.py(피처) · LightGBM model.txt(트리 평가) · ranker/demo.py(후보·정렬·NDCG)를
  * 그대로 옮긴 것이다. 규칙을 바꿀 때는 파이썬 쪽을 먼저 고치고 ranker/test_demo_parity.py 로 두 쪽 결과가 같은지 확인한다.
  * 이 파일은 node 로도 그대로 돌린다(dashboard/scripts/demo_engine.mjs). 그래서 다른 모듈을 가져오지 않는다.
+ *
+ * 새 랭킹 채점 모델: 라벨 있는 검색어는 그 검색어를 학습에서 뺀 교차 검증 묶음 모델(fold_k.txt)로 채점한다.
+ * 최종 모델(model.txt)은 모든 라벨로 학습해 라벨 있는 검색어의 NDCG 가 학습 내 값이 되기 때문이다.
  */
 
 export interface DemoBundle {
@@ -22,12 +25,31 @@ export interface DemoBundle {
   events: [number, string, number, string, number][]
   /** 검색어 → [행사 0/1, id, 정답 등급] */
   labels: Record<string, [number, number, number][]>
+  /** 교차 검증 묶음 수 */
+  folds: number
+  /** 라벨 있는 검색어 → 그 검색어가 빠진 묶음 번호 */
+  query_fold: Record<string, number>
   examples: { q: string; kind: 'linked' | 'order' | 'unresolved' }[]
   worse: { q: string; kind: 'worse' } | null
 }
 
 export type Intent = 'genre' | 'region' | 'event_type' | 'venue_name' | 'other'
 export type ItemType = 'venue' | 'event'
+/** 해석 규칙: 정식 이름 · 동의어 사전 · 상권의 한 동네 · 공간 전체 상호 · 공간명 앞부분 · 해석 못 함 */
+export type Rule = 'canonical' | 'synonym' | 'region_part' | 'full_name' | 'prefix' | 'none'
+
+/** 결과 하나가 왜 그 자리에 있는지: 모델에 들어간 일치 피처 값 그대로(설명용, 순위 계산과 같은 값) */
+export interface Why {
+  region: string
+  genre_match: boolean
+  region_match: boolean
+  dist_km: number | null
+  event_type_match: boolean
+  host_has_event_type: boolean
+  name_match: boolean
+  named_area_genre: boolean
+  popularity: number
+}
 
 export interface Hit {
   item_type: ItemType
@@ -40,10 +62,15 @@ export interface Hit {
   score: number | null
   /** 정답 등급 0~3. 라벨이 없으면 null */
   label: number | null
+  why: Why
 }
 
 export interface Side {
   count: number
+  /** 결과 중 라벨(정답 등급)이 있는 후보 수 */
+  labeled: number
+  /** 결과 속 라벨 후보의 등급별 수 [0, 1, 2, 3]. 한 등급에 몰리면 NDCG 로 순서 차이를 가리기 어렵다 */
+  grades: [number, number, number, number]
   /** 라벨 있는 후보만 순서대로 놓고 센 NDCG@10. 라벨이 없거나 관련 후보가 없으면 null */
   ndcg: number | null
   top: Hit[]
@@ -55,6 +82,9 @@ export interface SearchResult {
   intent: Intent
   exact: boolean
   label_key: string | null
+  rule: Rule
+  /** 새 랭킹을 채점한 묶음 모델 번호(이 검색어를 학습에서 뺀 모델). 라벨 없는 검색어는 null = 최종 모델 */
+  held_out_fold: number | null
   before: Side
   after: Side
 }
@@ -208,13 +238,16 @@ export interface Engine {
   resolve: (q: string) => { term: string | null; intent: Intent }
   exact: (q: string) => boolean
   /** 정식 이름과 의도를 주고 (종류, id) 쌍들을 채점한다. 원본과 점수를 대조할 때 쓴다. */
-  score: (term: string | null, intent: Intent, pairs: [ItemType, number][]) => number[]
+  score: (term: string | null, intent: Intent, pairs: [ItemType, number][], fold?: number | null) => number[]
   search: (q: string) => SearchResult
 }
 
-export function buildEngine(bundle: DemoBundle, modelText: string): Engine {
+export function buildEngine(bundle: DemoBundle, modelText: string, foldTexts: string[]): Engine {
   const model = parseModel(modelText)
   if (model.features.join(' ') !== bundle.features.join(' ')) throw new Error('모델과 번들의 피처 목록이 다름')
+  if (foldTexts.length !== bundle.folds) throw new Error(`묶음 모델 ${foldTexts.length}개 ≠ ${bundle.folds}`)
+  const foldModels = foldTexts.map(parseModel)
+  for (const m of foldModels) if (m.features.join(' ') !== bundle.features.join(' ')) throw new Error('묶음 모델과 번들의 피처 목록이 다름')
   const top = bundle.top
 
   const venues = new Map<number, Venue>()
@@ -240,23 +273,28 @@ export function buildEngine(bundle: DemoBundle, modelText: string): Engine {
 
   // QueryParser.__post_init__ 과 같은 순서로 사전을 만든다(먼저 들어간 것이 이기는 곳은 setDefault).
   const canon = new Map<string, string>()
-  const setDefault = (k: string, v: string) => void (canon.has(k) || canon.set(k, v))
+  const canonRule = new Map<string, Rule>()
+  const put = (k: string, v: string, rule: Rule) => {
+    canon.set(k, v)
+    canonRule.set(k, rule)
+  }
+  const setDefault = (k: string, v: string, rule: Rule) => void (canon.has(k) || put(k, v, rule))
   for (const g of bundle.genres) {
-    canon.set(normalize(g), g)
-    for (const t of bundle.synonyms.genre[g] ?? []) canon.set(normalize(t), g)
+    put(normalize(g), g, 'canonical')
+    for (const t of bundle.synonyms.genre[g] ?? []) put(normalize(t), g, 'synonym')
   }
   for (const e of bundle.event_types) {
-    canon.set(normalize(e), e)
-    for (const t of bundle.synonyms.event_type[e] ?? []) canon.set(normalize(t), e)
+    put(normalize(e), e, 'canonical')
+    for (const t of bundle.synonyms.event_type[e] ?? []) put(normalize(t), e, 'synonym')
   }
   for (const r of regions) {
-    canon.set(normalize(r), r)
-    for (const part of r.split('·')) setDefault(normalize(part), r)
+    put(normalize(r), r, 'canonical')
+    for (const part of r.split('·')) setDefault(normalize(part), r, 'region_part')
   }
   const names = bundle.venues.map((v) => v[1])
   const headsAll = names.map((n) => n.split(' ')[0])
-  names.forEach((full, i) => setDefault(normalize(full), headsAll[i]))
-  for (const h of headsAll) setDefault(normalize(h), h)
+  names.forEach((full, i) => setDefault(normalize(full), headsAll[i], 'full_name'))
+  for (const h of headsAll) setDefault(normalize(h), h, 'canonical')
   const headMap = new Map<string, string>()
   for (const h of headsAll) headMap.set(normalize(h), h)
   const heads = [...headMap].sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]))
@@ -265,13 +303,17 @@ export function buildEngine(bundle: DemoBundle, modelText: string): Engine {
   const intentOf = (term: string): Intent =>
     bundle.genres.includes(term) ? 'genre' : regions.includes(term) ? 'region' : bundle.event_types.includes(term) ? 'event_type' : 'venue_name'
 
-  const resolve = (q: string): { term: string | null; intent: Intent } => {
+  const explain = (q: string): { term: string | null; intent: Intent; rule: Rule } => {
     const k = normalize(q)
-    if (!k) return { term: null, intent: 'other' }
+    if (!k) return { term: null, intent: 'other', rule: 'none' }
     const hit = canon.get(k)
-    if (hit !== undefined) return { term: hit, intent: intentOf(hit) }
-    if (k.length >= MIN_PREFIX) for (const [nk, h] of heads) if (nk.startsWith(k)) return { term: h, intent: 'venue_name' }
-    return { term: null, intent: 'other' }
+    if (hit !== undefined) return { term: hit, intent: intentOf(hit), rule: canonRule.get(k)! }
+    if (k.length >= MIN_PREFIX) for (const [nk, h] of heads) if (nk.startsWith(k)) return { term: h, intent: 'venue_name', rule: 'prefix' }
+    return { term: null, intent: 'other', rule: 'none' }
+  }
+  const resolve = (q: string): { term: string | null; intent: Intent } => {
+    const { term, intent } = explain(q)
+    return { term, intent }
   }
   const exact = (q: string) => v1Exact.has(q.trim().toLowerCase())
 
@@ -305,9 +347,9 @@ export function buildEngine(bundle: DemoBundle, modelText: string): Engine {
       Math.log1p(c.popularity),
     ])
   }
-  const predict = (x: Float64Array) => {
+  const predict = (x: Float64Array, fold: number | null = null) => {
     let s = 0
-    for (const t of model.trees) s += leaf(t, x)
+    for (const t of (fold == null ? model : foldModels[fold]).trees) s += leaf(t, x)
     return s
   }
 
@@ -356,19 +398,32 @@ export function buildEngine(bundle: DemoBundle, modelText: string): Engine {
   }
   const byTypeId = (a: Cand, b: Cand) => cmp(a.item_type, b.item_type) || a.item_id - b.item_id
 
-  const hitOf = (c: Cand, score: number | null, label: number | null): Hit => {
+  const hitOf = (c: Cand, score: number | null, label: number | null, x: Float64Array): Hit => {
     const v = venues.get(c.venue_id)!
     const e = c.item_type === 'event' ? events.get(c.item_id)! : null
-    return { item_type: c.item_type, item_id: c.item_id, name: e ? e.name : v.name, genre: v.genre, venue_type: v.type, event_type: e ? e.type : null, score, label }
+    const why: Why = {
+      region: v.region,
+      genre_match: x[6] === 1,
+      region_match: x[7] === 1,
+      dist_km: Number.isNaN(x[8]) ? null : x[8],
+      event_type_match: x[9] === 1,
+      host_has_event_type: x[10] === 1,
+      name_match: x[11] === 1,
+      named_area_genre: x[12] === 1,
+      popularity: c.popularity,
+    }
+    return { item_type: c.item_type, item_id: c.item_id, name: e ? e.name : v.name, genre: v.genre, venue_type: v.type, event_type: e ? e.type : null, score, label, why }
   }
 
   const search = (q: string): SearchResult => {
-    const { term, intent } = resolve(q)
+    const { term, intent, rule } = explain(q)
     const isExact = exact(q)
     const cands = term === null ? [] : candidates(term, intent)
     const key = term !== null && bundle.labels[term.toLowerCase()] ? term.toLowerCase() : null
     const labels = labelsOf(key)
     const all = [...labels.values()]
+    const fold = key !== null && key in bundle.query_fold ? bundle.query_fold[key] : null
+    const feats = new Map(cands.map((c) => [c, featuresOf(c, term, intent)]))
 
     const side = (rows: Cand[], scores: Map<Cand, number> | null): Side => {
       const ranked = [...rows].sort((a, b) => (scores ? scores.get(b)! - scores.get(a)! : b.popularity - a.popularity) || byTypeId(a, b))
@@ -378,26 +433,35 @@ export function buildEngine(bundle: DemoBundle, modelText: string): Engine {
       })
       return {
         count: rows.length,
+        labeled: shown.length,
+        grades: [0, 1, 2, 3].map((g) => shown.filter((x) => x === g).length) as [number, number, number, number],
         ndcg: labels.size ? ndcg(shown, all, top) : null,
-        top: ranked.slice(0, top).map((c) => hitOf(c, scores ? scores.get(c)! : null, labels.get(`${c.item_type}:${c.item_id}`) ?? null)),
+        top: ranked
+          .slice(0, top)
+          .map((c) => hitOf(c, scores ? scores.get(c)! : null, labels.get(`${c.item_type}:${c.item_id}`) ?? null, feats.get(c)!)),
       }
     }
-    const scores = new Map(cands.map((c) => [c, predict(featuresOf(c, term, intent))]))
+    const scores = new Map(cands.map((c) => [c, predict(feats.get(c)!, fold)]))
     return {
       q,
       term,
       intent,
       exact: isExact,
       label_key: key,
+      rule,
+      held_out_fold: fold,
       before: side(isExact ? cands.filter((c) => c.keyword) : [], null),
       after: side(cands, scores),
     }
   }
 
-  const score = (term: string | null, intent: Intent, pairs: [ItemType, number][]) =>
+  const score = (term: string | null, intent: Intent, pairs: [ItemType, number][], fold: number | null = null) =>
     pairs.map(([t, id]) => {
       const venue_id = t === 'event' ? events.get(id)!.venue : id
-      return predict(featuresOf({ item_type: t, item_id: id, venue_id, popularity: (t === 'event' ? events.get(id)!.pop : venues.get(id)!.pop) ?? 0, keyword: false }, term, intent))
+      return predict(
+        featuresOf({ item_type: t, item_id: id, venue_id, popularity: (t === 'event' ? events.get(id)!.pop : venues.get(id)!.pop) ?? 0, keyword: false }, term, intent),
+        fold,
+      )
     })
 
   return { bundle, resolve, exact, score, search }

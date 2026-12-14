@@ -128,8 +128,16 @@ macOS 는 LightGBM 이 OpenMP 를 쓰므로 한 번 `brew install libomp`.
 - 모델 파일: `ranker/artifacts/model.txt` 사본 (`model.txt`)
 - 정답 등급은 NDCG@10 을 세는 평가용으로만 넣는다
 
+- 교차 검증 묶음 모델 5개(`fold_{0..4}.txt`): 라벨 있는 검색어는 그 검색어를 학습에서 뺀 묶음 모델로 채점한다. 최종 모델로 채점하면 시연 NDCG 가 학습 내 값이 되기 때문이다. `ranker.folds` 는 train.py 와 같은 함수로 묶음 모델을 다시 맞추고, 점수가 `ml_ranker_scores.csv`(묶음 밖 점수)와 같을 때만 쓴다.
+
+화면은 결과마다 이유(모델에 들어간 일치 피처 값: 상권 소속·거리·장르 일치·공간명 일치·신청 수), 해석 규칙, 등급 기준, 결과 속 라벨 등급 분포를 같이 보여 준다. 결과 속 라벨이 한 등급에 90% 이상 몰리면(예: 상권 검색은 결과 전부가 그 상권 소속이라 대부분 3) 그 NDCG 는 순서 차이를 가리지 못한다고 표시한다.
+
+라벨 생성기 버그 진단: `ranker.label_audit`. 공간 전체 상호 검색어 130개는 참 등급을 원문으로 계산해 0 으로 쏠렸고(관련 후보가 있어 NDCG 평균에 든 것 41개), 이를 빼면 교차 검증 NDCG@10 은 0.930(포트폴리오 0.873). 생성기(`generator/search_eval.py` canonical)는 고쳤고 데이터 재생성은 하지 않았다.
+
 명령(저장소 루트):
 
+    uv run --group ml python -m ranker.folds --cache               # 교차 검증 묶음 모델(export_demo 전에)
+    uv run --group ml python -m ranker.label_audit --cache         # 라벨 버그 진단(파일 안 씀)
     uv run --group ml python -m ranker.export_demo                 # BigQuery 에서 읽어 번들 만들기
     uv run --group ml python -m ranker.export_demo --cache         # data/model/demo_*.csv 캐시로
     uv run --group ml python -m ranker.test_demo_parity            # 브라우저 엔진 = 원본 파이썬 대조

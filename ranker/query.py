@@ -38,30 +38,42 @@ class QueryParser:
     venue_names: list[str]
     synonyms: dict[str, dict[str, list[str]]]
     canon: dict[str, str] = field(default_factory=dict)
+    canon_rule: dict[str, str] = field(default_factory=dict)
     heads: list[tuple[str, str]] = field(default_factory=list)
     v1_exact: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         canon: dict[str, str] = {}
+        rule: dict[str, str] = {}  # 사전 키가 어느 규칙으로 들어갔나(해석 결과에는 영향 없음, 설명용)
+
+        def put(k: str, v: str, how: str) -> None:
+            canon[k] = v
+            rule[k] = how
+
+        def put_default(k: str, v: str, how: str) -> None:
+            if k not in canon:
+                put(k, v, how)
+
         for g in self.genres:
-            canon[normalize(g)] = g
+            put(normalize(g), g, "canonical")
             for t in self.synonyms["genre"].get(g, []):
-                canon[normalize(t)] = g
+                put(normalize(t), g, "synonym")
         for e in self.event_types:
-            canon[normalize(e)] = e
+            put(normalize(e), e, "canonical")
             for t in self.synonyms["event_type"].get(e, []):
-                canon[normalize(t)] = e
+                put(normalize(t), e, "synonym")
         for r in self.regions:
-            canon[normalize(r)] = r
+            put(normalize(r), r, "canonical")
             for part in r.split("·"):
-                canon.setdefault(normalize(part), r)
+                put_default(normalize(part), r, "region_part")
         heads_all = [n.split(" ")[0] for n in self.venue_names]
         for full, head in zip(self.venue_names, heads_all, strict=True):
-            canon.setdefault(normalize(full), head)
+            put_default(normalize(full), head, "full_name")
         for h in heads_all:
-            canon.setdefault(normalize(h), h)
+            put_default(normalize(h), h, "canonical")
         heads = list(dict.fromkeys(heads_all))
         self.canon = canon
+        self.canon_rule = rule
         self.heads = sorted({normalize(h): h for h in heads_all}.items())
         exact = set(self.genres) | set(self.regions) | set(self.event_types) | set(heads) | set(self.venue_names)
         self.v1_exact = {x.lower() for x in exact}
@@ -102,6 +114,19 @@ class QueryParser:
                 if nk.startswith(k):
                     return h, "venue_name"
         return None, "other"
+
+    def explain(self, q: str) -> tuple[str | None, str, str]:
+        """resolve 와 같은 결과에 '어느 규칙으로 해석했나'를 붙인다(resolve 는 바꾸지 않는다).
+
+        Returns:
+            (정식 이름, 의도 유형, 규칙). 규칙은 canonical(정식 이름) · synonym(동의어 사전) · region_part(상권의 한 동네)
+            · full_name(공간 전체 상호) · prefix(공간명 앞부분) · none(해석 못 함).
+        """
+        term, intent = self.resolve(q)
+        if term is None:
+            return None, intent, "none"
+        k = normalize(q)
+        return term, intent, self.canon_rule.get(k, "prefix")
 
     def exact(self, query_norm: str) -> bool:
         """기존 랭킹(v1) 기준: 정식 이름과 글자가 같은가(대소문자만 무시)."""

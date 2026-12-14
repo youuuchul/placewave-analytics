@@ -8,6 +8,7 @@
 출력:
     dashboard/public/demo/search_demo.json   원장·사전·인기·정답 등급·예시 검색어
     dashboard/public/demo/model.txt          ranker/artifacts/model.txt 사본
+    dashboard/public/demo/fold_{0..4}.txt    교차 검증 묶음 모델 사본(ranker.folds 가 만든 것, 라벨 있는 검색어 채점용)
 
 예시 검색어는 손으로 적지 않고 규칙으로 고른다(EXAMPLE_* 상수는 규칙의 숫자만).
     연결    기준선 2주에 기존 0건 요청이 많고 새 해석이 정식 이름에 연결하는 검색어 상위 EXAMPLE_LINKED 개
@@ -35,7 +36,9 @@ import lightgbm as lgb
 from ranker.demo import TOP, Demo
 from ranker.features import NAMES, Items
 from ranker.query import SYNONYMS, QueryParser
-from ranker.train import ART, CUTOFF, NAMES_FILE, OUT, ROOT, VERSION, bq_rows
+from ranker.train import ART, CUTOFF, FOLDS, NAMES_FILE, OUT, ROOT, VERSION, bq_rows
+
+FOLD_DIR = ART / "folds"
 
 logger = logging.getLogger("placewave.ranker.demo")
 
@@ -100,6 +103,14 @@ def build(data: dict[str, list[dict[str, str]]]) -> tuple[Demo, dict[str, object
         if popularity.get(k, 0) != int(r["popularity"]):
             raise SystemExit(f"인기 불일치 {r['query_norm']} {k}: {popularity.get(k, 0)} ≠ 학습 쌍 {r['popularity']}")
 
+    fold_file = FOLD_DIR / "folds.json"
+    if not fold_file.exists():
+        raise SystemExit("묶음 모델이 없음: ranker.folds 를 먼저 실행한다")
+    fold_info = json.loads(fold_file.read_text(encoding="utf-8"))
+    if fold_info["model_version"] != VERSION or fold_info["folds"] != FOLDS:
+        raise SystemExit(f"묶음 모델 버전이 다름: {fold_info['model_version']} ≠ {VERSION}")
+    query_fold = {q: int(f) for q, f in fold_info["query_fold"].items() if q in labels}
+
     centers = Items.region_centers()
     regions = [r["name"] for r in names["regions"]]
     demo = Demo(
@@ -112,6 +123,8 @@ def build(data: dict[str, list[dict[str, str]]]) -> tuple[Demo, dict[str, object
         closed={vid for vid, v in venues.items() if v["status"] == "closed"},
         popularity=dict(popularity),
         labels=dict(labels),
+        folds=query_fold,
+        fold_boosters=[lgb.Booster(model_file=str(FOLD_DIR / f"fold_{k}.txt")) for k in range(FOLDS)],
     )
     bundle: dict[str, object] = {
         "model_version": VERSION,
@@ -141,6 +154,8 @@ def build(data: dict[str, list[dict[str, str]]]) -> tuple[Demo, dict[str, object
             [eid, e["event_name"], int(e["venue_id"]), e["event_type"], popularity.get(("event", eid), 0)]
             for eid, e in sorted(events.items())
         ],
+        "folds": FOLDS,
+        "query_fold": query_fold,
         "labels": {
             q: [[int(t == "event"), i, g] for (t, i), g in sorted(m.items())] for q, m in sorted(labels.items())
         },
@@ -214,6 +229,8 @@ def main() -> None:
         json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
     )
     shutil.copyfile(ART / "model.txt", DEST / "model.txt")
+    for k in range(FOLDS):
+        shutil.copyfile(FOLD_DIR / f"fold_{k}.txt", DEST / f"fold_{k}.txt")
     logger.info(
         "공간 %d · 행사 %d · 라벨 검색어 %d · 모델 %s → %s",
         len(bundle["venues"]),
