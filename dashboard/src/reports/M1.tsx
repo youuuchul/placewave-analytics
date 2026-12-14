@@ -15,7 +15,7 @@ const BASE = ['2026-06-22', '2026-07-05']
 const INTENTS = ['venue_name', 'region', 'genre', 'event_type'] as const
 
 /** ranker/features.py FEATURES 와 같은 순서·이름. */
-const FEATURE_LABEL: Record<string, string> = {
+export const FEATURE_LABEL: Record<string, string> = {
   query_intent: '의도 유형',
   query_term: '정식 이름',
   item_type: '후보 종류',
@@ -32,7 +32,7 @@ const FEATURE_LABEL: Record<string, string> = {
   popularity_log: '인기(신청 수)',
 }
 /** 피처별 뜻 · 계산 · 예시(ranker/features.py row_features 와 같은 규칙). 중요도는 마트 값(ml_ranker_feature)으로 화면이 채운다 */
-const FEATURE_DOC: Record<string, [string, string, string]> = {
+export const FEATURE_DOC: Record<string, [string, string, string]> = {
   name_match: ['검색한 공간 자체인가', '공간명 검색일 때 후보 공간명 첫 단어 = 검색한 공간명이면 1(행사는 개최 공간 기준)', "'구름수영장' → 구름수영장 라운지 = 1"],
   popularity_log: ['인기', 'log(1 + 7/6 전 티켓 신청 수). 행사는 그 행사, 공간은 그 공간의 모든 행사', '신청 60건 → 4.11'],
   genre_match: ['장르가 맞나', '장르 검색일 때 후보 장르 = 검색 장르면 1(행사는 개최 공간 장르)', "'재즈' → 재즈/소울 공간 = 1"],
@@ -51,7 +51,7 @@ const FEATURE_DOC: Record<string, [string, string, string]> = {
 
 const GROUP_COLOR: Record<string, string> = { match: S(1), popularity: S(4) }
 const groupColor = (g: string) => GROUP_COLOR[g] ?? S(7)
-const GROUP_LABEL: Record<string, string> = {
+export const GROUP_LABEL: Record<string, string> = {
   match: '의도·속성 일치',
   item: '후보 속성',
   query: '검색어',

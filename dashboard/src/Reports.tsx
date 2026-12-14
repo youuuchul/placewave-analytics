@@ -14,6 +14,7 @@ import ExpDesign from './reports/ExpDesign'
 import I1 from './reports/I1'
 import LabelOps from './reports/LabelOps'
 import M1 from './reports/M1'
+import { ArchRef, ClickRef, DictRef, FeatureRef, LogRef } from './reports/SearchRef'
 import Mon1 from './reports/Mon1'
 import X1 from './reports/X1'
 
@@ -164,6 +165,11 @@ function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Dat
   const pairs = ready(mL)
   const labeled = ready(bL)
   const wait = (h = 320, ...ls: Parameters<typeof waitOf>) => <Pending wait={waitOf(...ls) ?? 'loading'} h={h} />
+  if (id === 'search-logs') return <LogRef />
+  if (id === 'search-architecture') return <ArchRef />
+  if (id === 'query-dictionary') return <DictRef />
+  if (id === 'ranker-features') return <FeatureRef features={data.ml_ranker_feature ?? []} />
+  if (id === 'click-model') return <ClickRef />
   if (id === 'labeling-ops') return <LabelOps data={data} s={s} set={set} />
   if (id === 'guide-v2') return <X1 data={data} />
   if (id === 'search-failures') return queries ? <D1 queries={queries} /> : wait(320, qL)

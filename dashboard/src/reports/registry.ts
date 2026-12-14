@@ -6,7 +6,7 @@
  * major 는 묶음의 줄기(문제 → 해결 → 검증 → 운영)를 이루는 주요 보고서. 목록에서 이름을 강조한다.
  */
 export type Stage = '발견' | '데이터 구축' | '모델' | '실험' | '운영 이슈'
-export type Kind = '발견' | '운영' | '개선' | '모델' | '설계서' | '진행 점검' | '결과 보고' | '이슈'
+export type Kind = '발견' | '참고' | '운영' | '개선' | '모델' | '설계서' | '진행 점검' | '결과 보고' | '이슈'
 
 export interface ReportMeta {
   id: string
@@ -55,6 +55,18 @@ export const BUNDLES: Bundle[] = [
         conclusion: '평가 착수 전 28일 검색 5,596건 중 26.7%가 결과 0건이었고, 검색 20건 이상 검색어 48개 중 21개가 실패 검색어로 결과 0건의 58.9%를 차지했다. 모두 줄임말·영문 표기·한 동네 이름처럼 정식 이름이 아닌 입력이었다.',
       },
       {
+        id: 'search-logs',
+        code: 'R1',
+        stage: '데이터 구축',
+        kind: '참고',
+        title: '검색 로그·테이블: 로그 예시 행과 BigQuery 테이블 목록',
+        date: '2026-03-31',
+        written: '2026-12-14',
+        period: '검색 로그 2025-09 ~ 2026-09-20',
+        sources: ['raw.search_log', 'raw.search_click_log'],
+        conclusion: '검색 요청은 raw.search_log(요청 1건 = 1행, 상위 10 결과 포함), 클릭은 raw.search_click_log(클릭 1건 = 1행)에 쌓이고 요청 id 로 잇는다. raw → staging → marts 순서로 정제·집계해 보고서가 읽는다.',
+      },
+      {
         id: 'labeling-ops',
         code: 'O1',
         stage: '데이터 구축',
@@ -78,6 +90,30 @@ export const BUNDLES: Bundle[] = [
         conclusion: '지침 개정 뒤 정답셋 정확도 78.2% → 86.1%, 카파 0.58 → 0.71로 올랐다. 비용은 직후 3주에 몰려 건당 처리 시간이 30.0초에서 35~38초로 늘었다가 4주째 27.2초로 돌아왔다.',
       },
       {
+        id: 'search-architecture',
+        code: 'R2',
+        stage: '모델',
+        kind: '참고',
+        title: '검색 시스템 구성도: 검색 요청 하나가 처리되는 흐름',
+        date: '2026-07-03',
+        written: '2026-12-14',
+        period: '—',
+        sources: ['docs/search_system_architecture.png'],
+        conclusion: '검색어 → 검색어 이해(정규화·동의어 사전) → 후보 검색 → 순위 모델 → 결과 → 사용자 행동이 온라인 흐름이고, 그 로그가 라벨·학습·사전 갱신으로 다음 버전을 만든다.',
+      },
+      {
+        id: 'query-dictionary',
+        code: 'R3',
+        stage: '모델',
+        kind: '참고',
+        title: '검색어 해석 사전: 동의어·한 동네 이름·공간 상호 찾아보기',
+        date: '2026-07-03',
+        written: '2026-12-14',
+        period: '원장 2026-07-05 기준',
+        sources: ['ranker/synonyms.json', 'raw.ml_query_parse'],
+        conclusion: '사전 키 2,813개 중 사람이 관리하는 동의어는 23개뿐이고, 나머지(상권 한 동네 이름 20개, 공간 전체 상호 1,800개, 정식 이름 970개)는 원장에서 자동으로 생긴다.',
+      },
+      {
         id: 'ranker-model',
         code: 'M1',
         stage: '모델',
@@ -89,6 +125,30 @@ export const BUNDLES: Bundle[] = [
         written: '2026-10-23',
         major: true,
         conclusion: '기존 랭킹이 결과 0건을 준 요청의 87.0%를 새 검색어 해석이 정식 이름에 연결해 0건 비율이 26.4% → 3.4%로 줄 것으로 보고, 4~6월 라벨로 학습한 LightGBM 순위 모델이 5묶음 교차 검증 NDCG@10 을 0.570 → 0.873으로 올려 A/B 로 넘겼다.',
+      },
+      {
+        id: 'ranker-features',
+        code: 'R4',
+        stage: '모델',
+        kind: '참고',
+        title: '순위 모델 피처: 14개 피처의 뜻·계산·예시·중요도',
+        date: '2026-07-03',
+        written: '2026-12-14',
+        period: '라벨 2026-04-01 ~ 07-05',
+        sources: ['marts.ml_ranker_feature', 'raw.ml_ranker_features'],
+        conclusion: '순서를 정하는 것은 검색 의도와 후보가 맞는지(공간명·장르·상권·행사 유형 일치)이고, 인기는 같은 등급 안의 순서를 정한다. 공간명 일치 하나가 분할 이득의 42.6%다.',
+      },
+      {
+        id: 'click-model',
+        code: 'R5',
+        stage: '실험',
+        kind: '참고',
+        title: '클릭 모델: 합성 로그의 클릭을 정한 가정',
+        date: '2026-07-06',
+        written: '2026-12-14',
+        period: '—',
+        sources: ['generator/search_engine.py'],
+        conclusion: '합성 로그의 클릭은 위에서부터 결과를 보고(1위 95%, 한 칸마다 ×0.85) 관련 등급에 따라 누르는(등급 3 30% ~ 0 1%) 계단식 가정으로 만들었다. 실제 로그로 보정하지 않은 손 가정이다.',
       },
       {
         id: 'ab-ranker-design',

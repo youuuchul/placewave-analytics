@@ -233,6 +233,38 @@ function ndcg(order: number[], labels: number[], k: number): number | null {
 
 // ---------- 엔진 ----------
 
+/**
+ * 검색어 해석 사전: 정규화한 입력 → 정식 이름, 그리고 그 키가 들어간 규칙.
+ * QueryParser.__post_init__ 과 같은 순서로 만든다(먼저 들어간 것이 이기는 곳은 setDefault). 보고서의 사전 표도 이것을 그대로 쓴다.
+ */
+export function buildDictionary(bundle: DemoBundle): { canon: Map<string, string>; canonRule: Map<string, Rule> } {
+  const regions = bundle.regions.map((r) => r.name)
+  const canon = new Map<string, string>()
+  const canonRule = new Map<string, Rule>()
+  const put = (k: string, v: string, rule: Rule) => {
+    canon.set(k, v)
+    canonRule.set(k, rule)
+  }
+  const setDefault = (k: string, v: string, rule: Rule) => void (canon.has(k) || put(k, v, rule))
+  for (const g of bundle.genres) {
+    put(normalize(g), g, 'canonical')
+    for (const t of bundle.synonyms.genre[g] ?? []) put(normalize(t), g, 'synonym')
+  }
+  for (const e of bundle.event_types) {
+    put(normalize(e), e, 'canonical')
+    for (const t of bundle.synonyms.event_type[e] ?? []) put(normalize(t), e, 'synonym')
+  }
+  for (const r of regions) {
+    put(normalize(r), r, 'canonical')
+    for (const part of r.split('·')) setDefault(normalize(part), r, 'region_part')
+  }
+  const names = bundle.venues.map((v) => v[1])
+  const headsAll = names.map((n) => n.split(' ')[0])
+  names.forEach((full, i) => setDefault(normalize(full), headsAll[i], 'full_name'))
+  for (const h of headsAll) setDefault(normalize(h), h, 'canonical')
+  return { canon, canonRule }
+}
+
 export interface Engine {
   bundle: DemoBundle
   resolve: (q: string) => { term: string | null; intent: Intent }
@@ -271,30 +303,9 @@ export function buildEngine(bundle: DemoBundle, modelText: string, foldTexts: st
   const centers = new Map(bundle.regions.map((r) => [r.name, r.centers]))
   const regions = bundle.regions.map((r) => r.name)
 
-  // QueryParser.__post_init__ 과 같은 순서로 사전을 만든다(먼저 들어간 것이 이기는 곳은 setDefault).
-  const canon = new Map<string, string>()
-  const canonRule = new Map<string, Rule>()
-  const put = (k: string, v: string, rule: Rule) => {
-    canon.set(k, v)
-    canonRule.set(k, rule)
-  }
-  const setDefault = (k: string, v: string, rule: Rule) => void (canon.has(k) || put(k, v, rule))
-  for (const g of bundle.genres) {
-    put(normalize(g), g, 'canonical')
-    for (const t of bundle.synonyms.genre[g] ?? []) put(normalize(t), g, 'synonym')
-  }
-  for (const e of bundle.event_types) {
-    put(normalize(e), e, 'canonical')
-    for (const t of bundle.synonyms.event_type[e] ?? []) put(normalize(t), e, 'synonym')
-  }
-  for (const r of regions) {
-    put(normalize(r), r, 'canonical')
-    for (const part of r.split('·')) setDefault(normalize(part), r, 'region_part')
-  }
+  const { canon, canonRule } = buildDictionary(bundle)
   const names = bundle.venues.map((v) => v[1])
   const headsAll = names.map((n) => n.split(' ')[0])
-  names.forEach((full, i) => setDefault(normalize(full), headsAll[i], 'full_name'))
-  for (const h of headsAll) setDefault(normalize(h), h, 'canonical')
   const headMap = new Map<string, string>()
   for (const h of headsAll) headMap.set(normalize(h), h)
   const heads = [...headMap].sort((a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]))
