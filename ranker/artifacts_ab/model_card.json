@@ -1,0 +1,126 @@
+{
+  "model_version": "ltr-ab-2026-07-06",
+  "framework": "LightGBM 4.7.0 (lambdarank)",
+  "label_cutoff": "2026-07-06",
+  "cleaning": {
+    "rule": "정식 이름 검색어만(라벨 생성기 버그 검색어 제외)",
+    "pairs_before": 11195,
+    "pairs_after": 10402,
+    "dropped_pairs_by_rule": {
+      "full_name": 793
+    }
+  },
+  "params": {
+    "objective": "lambdarank",
+    "metric": "ndcg",
+    "eval_at": [
+      10
+    ],
+    "learning_rate": 0.05,
+    "num_leaves": 15,
+    "min_data_in_leaf": 20,
+    "feature_fraction": 0.9,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 1.0,
+    "seed": 20260706,
+    "deterministic": true,
+    "force_row_wise": true,
+    "num_threads": 1,
+    "verbose": -1
+  },
+  "rounds": 200,
+  "metrics_cv": {
+    "queries": 433,
+    "popularity": {
+      "all": 0.5826,
+      "event_type": 0.438,
+      "genre": 0.5902,
+      "region": 0.5726,
+      "venue_name": 0.586
+    },
+    "popularity_n": {
+      "all": 249,
+      "event_type": 5,
+      "genre": 6,
+      "region": 10,
+      "venue_name": 228
+    },
+    "popularity_fold_sd": 0.0232,
+    "model": {
+      "all": 0.9301,
+      "event_type": 1.0,
+      "genre": 0.9781,
+      "region": 0.9609,
+      "venue_name": 0.926
+    },
+    "model_n": {
+      "all": 249,
+      "event_type": 5,
+      "genre": 6,
+      "region": 10,
+      "venue_name": 228
+    },
+    "model_fold_sd": 0.0127
+  },
+  "categories": {
+    "query_intent": [
+      "event_type",
+      "genre",
+      "region",
+      "venue_name"
+    ],
+    "query_term": [
+      "K-pop/팝",
+      "강남·역삼·논현",
+      "공간명",
+      "기타",
+      "라이브 공연",
+      "루프탑 세션",
+      "리스닝 세션",
+      "성수·건대",
+      "쇼케이스",
+      "시티팝/디스코",
+      "신촌·마포",
+      "압구정·청담",
+      "어쿠스틱",
+      "여의도·영등포",
+      "이태원·한남",
+      "일렉트로닉",
+      "잠실·송파",
+      "재즈/소울",
+      "종로·을지로",
+      "팝업 이벤트",
+      "홍대·합정·연남",
+      "힙합"
+    ],
+    "item_type": [
+      "event",
+      "venue"
+    ],
+    "item_genre": [
+      "K-pop/팝",
+      "시티팝/디스코",
+      "어쿠스틱",
+      "일렉트로닉",
+      "재즈/소울",
+      "힙합"
+    ],
+    "item_venue_type": [
+      "라운지",
+      "라이브홀",
+      "루프탑",
+      "바",
+      "카페",
+      "팝업 스페이스"
+    ],
+    "item_event_type": [
+      "라이브 공연",
+      "루프탑 세션",
+      "리스닝 세션",
+      "쇼케이스",
+      "없음",
+      "팝업 이벤트"
+    ]
+  }
+}

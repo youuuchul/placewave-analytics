@@ -246,6 +246,7 @@ class SearchEngine:
     def __init__(self, cat: Catalog, rng: np.random.Generator) -> None:
         self.cat = cat
         self.rng = rng
+        self.model_arm = None  # 켜면 v2 를 학습 모델로 정렬(generator/model_arm.ModelArm)
         heads = [str(h) for h in cat.v_name_head]
         self.head_set = set(heads)
         self.full_to_head = {str(n): str(h) for n, h in zip(cat.v_name, cat.v_name_head, strict=True)}
@@ -344,6 +345,10 @@ class SearchEngine:
         canonical = self.resolve(q, ranker, bug)
         if canonical is None:
             return None, 0, []
+        if ranker == "v2" and self.model_arm is not None:
+            # 학습한 순위 모델로 후보·정렬(generator/model_arm.py, --v2-model 로 켤 때만). 해석은 위와 같다
+            count, top = self.model_arm.search(canonical, d)
+            return canonical, count, top
         cat, rng = self.cat, self.rng
         vg, eg = cat.grades(canonical)
         vvis, evis = cat.visible(d)

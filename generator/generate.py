@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from search_engine import Catalog, Result, SearchEngine, ranker_for, reindex_bug
+from search_engine import TOP_N, Catalog, Result, SearchEngine, ranker_for, reindex_bug
 
 logger = logging.getLogger("placewave.generate")
 
@@ -2109,6 +2109,12 @@ def main() -> None:
     ap.add_argument("--persons", type=int, default=8000)
     ap.add_argument("--end-date", type=date.fromisoformat, default=date(2026, 9, 20))
     ap.add_argument("--out", type=Path, default=Path("data"))
+    ap.add_argument(
+        "--v2-model",
+        type=Path,
+        default=None,
+        help="새 랭킹(v2)을 이 폴더의 학습 모델(model.txt · model_card.json)로 정렬한다. 없으면 기본(참 관련도 + 잡음) 흉내",
+    )
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -2118,6 +2124,11 @@ def main() -> None:
     g.build_registry()
     g.build_catalog()
     g.build_search()
+    if args.v2_model is not None:
+        from model_arm import ModelArm
+
+        g.engine.model_arm = ModelArm(g.engine.cat, args.v2_model, TOP_N)
+        logger.info("새 랭킹 v2 = 학습 모델 %s", g.engine.model_arm.version)
     g.build_ads()
     g.build_people()
     g.plan_subscriptions()
