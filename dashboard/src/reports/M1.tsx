@@ -31,6 +31,24 @@ const FEATURE_LABEL: Record<string, string> = {
   named_area_genre: '같은 상권·장르',
   popularity_log: '인기(신청 수)',
 }
+/** 피처별 뜻 · 계산 · 예시(ranker/features.py row_features 와 같은 규칙). 중요도는 마트 값(ml_ranker_feature)으로 화면이 채운다 */
+const FEATURE_DOC: Record<string, [string, string, string]> = {
+  name_match: ['검색한 공간 자체인가', '공간명 검색일 때 후보 공간명 첫 단어 = 검색한 공간명이면 1(행사는 개최 공간 기준)', "'구름수영장' → 구름수영장 라운지 = 1"],
+  popularity_log: ['인기', 'log(1 + 7/6 전 티켓 신청 수). 행사는 그 행사, 공간은 그 공간의 모든 행사', '신청 60건 → 4.11'],
+  genre_match: ['장르가 맞나', '장르 검색일 때 후보 장르 = 검색 장르면 1(행사는 개최 공간 장르)', "'재즈' → 재즈/소울 공간 = 1"],
+  region_match: ['그 상권 소속인가', '상권 검색일 때 후보 상권 = 검색 상권이면 1', '이태원·한남 소속 공간 = 1'],
+  event_type_match: ['행사 유형이 맞나', '행사 유형 검색일 때 후보 행사 유형 = 검색 유형이면 1', "'라이브 공연' → 라이브 공연 행사 = 1"],
+  named_area_genre: ['검색한 공간과 비슷한 곳인가', '공간명 검색일 때 후보가 그 공간과 상권·장르가 같으면 1', '구름수영장과 같은 상권·장르 공간 = 1'],
+  item_type: ['공간인가 행사인가', '범주: 공간 / 행사', '공간'],
+  item_genre: ['후보 장르', '범주: 장르 6개(행사는 개최 공간 장르)', '시티팝/디스코'],
+  item_venue_type: ['후보 공간 유형', '범주: 카페·바·라운지·라이브홀·루프탑·팝업 스페이스', '라운지'],
+  region_dist_km: ['상권 중심까지 거리', '상권 검색일 때만 상권 중심 좌표까지 대원 거리(km), 그 밖에는 비어 있음', '0.70km'],
+  host_has_event_type: ['그 유형 행사를 연 공간인가', '행사 유형 검색일 때 후보 공간이 그 유형 행사를 연 적 있으면 1', '라이브 공연을 연 라이브홀 = 1'],
+  item_event_type: ['후보 행사 유형', '범주: 행사 유형 5개, 공간이면 없음', '루프탑 세션'],
+  query_term: ['해석된 정식 이름', '범주: 장르·상권·행사 유형 이름, 공간명 검색은 공간명 하나로 묶음', '이태원·한남'],
+  query_intent: ['검색 의도 유형', '범주: 장르 / 상권 / 행사 유형 / 공간명', '상권'],
+}
+
 const GROUP_COLOR: Record<string, string> = { match: S(1), popularity: S(4) }
 const groupColor = (g: string) => GROUP_COLOR[g] ?? S(7)
 const GROUP_LABEL: Record<string, string> = {
@@ -180,6 +198,25 @@ export default function M1({
             ['비교 기준', '기존 정렬 = 정식 이름과 같을 때만 결과, 인기(학습 마감 전 신청 수)순. 해석 평가는 실험 설계서와 같은 기준선 2주(6/22~7/5) 검색 로그'],
           ]}
         />
+      </Block>
+
+      <Block title="피처 14개">
+        <Para>
+          피처는 모델이 검색어와 후보 한 쌍을 보고 순위를 매길 때 입력으로 받는 값이다. 검색어 1건마다 후보 전부에 대해 아래 14개 값을 계산해 넘기고, 모델은 이 값들로 후보 점수를 내 정렬한다.
+        </Para>
+        <Card title="순위 모델 피처" meta={`(검색어, 후보) 쌍마다 계산 · 중요도 = 최종 모델 분할 이득 비중 · ${version}`}>
+          <SideTable
+            heads={['피처', '뜻', '계산', '예시 값', '중요도']}
+            rows={feats.map((f) => {
+              const d = FEATURE_DOC[f.feature] ?? ['', '', '']
+              return [`${FEATURE_LABEL[f.feature] ?? f.feature} (${f.feature})`, d[0], d[1], d[2], pct(f.gain_share)]
+            })}
+          />
+        </Card>
+        <Para>
+          순서를 정하는 것은 검색 의도와 후보가 맞는지(공간명·장르·상권·행사 유형 일치)이고, 인기는 같은 등급 안의 순서를 정한다. 노출 순위와 클릭은 넣지 않았다(기존 랭킹이
+          만든 순서를 그대로 배우지 않도록).
+        </Para>
       </Block>
 
       <Block title="결과">
