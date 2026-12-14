@@ -14,6 +14,7 @@ import ExpDesign from './reports/ExpDesign'
 import I1 from './reports/I1'
 import LabelOps from './reports/LabelOps'
 import M1 from './reports/M1'
+import Mon1 from './reports/Mon1'
 import X1 from './reports/X1'
 
 type Props = { data: Data | null; s: State; set: (patch: Partial<State>) => void }
@@ -120,7 +121,7 @@ function List(p: Omit<Props, 'data'>) {
 /** 묶음의 단계 타임라인(시간 순서). 칸을 누르면 그 단계로 간다. */
 function Steps({ bundle, index, s, set }: { bundle: Bundle; index: number } & Omit<Props, 'data'>) {
   return (
-    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8" aria-label={`${bundle.title} 단계`}>
+    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-9" aria-label={`${bundle.title} 단계`}>
       {bundle.steps.map((m, i) => {
         const on = i === index
         return (
@@ -151,11 +152,12 @@ function Steps({ bundle, index, s, set }: { bundle: Bundle; index: number } & Om
 function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Data }) {
   const id = meta.id
   const exp = id === 'ab-ranker-design' || id === 'ab-ranker-check' || id === 'ab-ranker-v2'
-  const sL = useTable(data, 'agg_search_daily', id === 'issue-reindex-0901' || id === 'ab-ranker-check')
-  const qL = useTable(data, 'lst_search_query_daily', id === 'issue-reindex-0901' || id === 'search-failures')
+  const mon = id === 'search-monitoring'
+  const sL = useTable(data, 'agg_search_daily', id === 'issue-reindex-0901' || id === 'ab-ranker-check' || mon)
+  const qL = useTable(data, 'lst_search_query_daily', id === 'issue-reindex-0901' || id === 'search-failures' || mon)
   const eL = useTable(data, 'exp_search_ranker_request', exp)
-  const mL = useTable(data, 'ml_ranker_pair_eval', id === 'ranker-model')
-  const bL = useTable(data, 'lst_eval_query_batch', id === 'issue-reindex-0901')
+  const mL = useTable(data, 'ml_ranker_pair_eval', id === 'ranker-model' || mon)
+  const bL = useTable(data, 'lst_eval_query_batch', id === 'issue-reindex-0901' || mon)
   const search = ready(sL)
   const queries = ready(qL)
   const rows = ready(eL)
@@ -166,10 +168,11 @@ function Body({ meta, data, s, set }: { meta: ReportMeta } & Props & { data: Dat
   if (id === 'guide-v2') return <X1 data={data} />
   if (id === 'search-failures') return queries ? <D1 queries={queries} /> : wait(320, qL)
   if (id === 'ranker-model')
-    return pairs ? <M1 pairs={pairs} queries={data.ml_ranker_query_eval ?? []} features={data.ml_ranker_feature ?? []} /> : wait(320, mL)
+    return pairs ? <M1 pairs={pairs} queries={data.ml_ranker_query_eval ?? []} features={data.ml_ranker_feature ?? []} q={s.q} setQ={(q) => set({ q })} /> : wait(320, mL)
   if (id === 'ab-ranker-design') return rows ? <ExpDesign rows={rows} /> : wait(320, eL)
   if (id === 'ab-ranker-check') return rows && search ? <ExpCheck rows={rows} search={search} /> : wait(320, eL, sL)
   if (id === 'ab-ranker-v2') return rows ? <E1 rows={rows} /> : wait(320, eL)
+  if (mon) return search && queries && labeled && pairs ? <Mon1 search={search} queries={queries} labeled={labeled} pairs={pairs} /> : wait(320, sL, qL, bL, mL)
   return search && queries && labeled ? <I1 data={data} search={search} queries={queries} labeled={labeled} /> : wait(320, sL, qL, bL)
 }
 

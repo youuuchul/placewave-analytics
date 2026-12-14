@@ -59,6 +59,10 @@ const extras = [
   ['105_report_ab_design', 'page=reports&r=ab-ranker-design'],
   ['106_report_ab_check', 'page=reports&r=ab-ranker-check'],
   ['107_report_reindex', 'page=reports&r=issue-reindex-0901'],
+  ['108_report_ranker_model', 'page=reports&r=ranker-model'],
+  ['109_report_monitoring', 'page=reports&r=search-monitoring'],
+  ['110_report_search_failures', 'page=reports&r=search-failures'],
+  ['111_report_guide_v2', 'page=reports&r=guide-v2'],
   ['94_search_90_ios_member', 'tab=search&p=90&pf=ios&ms=member'],
   ['95_search_1day', 'tab=search&p=1'],
   ['96_labeling_ops_0615_promotion', 'page=reports&r=labeling-ops&wk=2026-06-15&rq=promotion'],
@@ -208,6 +212,18 @@ try {
     await shoot('102_labeling_ops_dark', 'page=reports&r=labeling-ops', { scheme: 'dark' })
     await shoot('103_reports_phone', 'page=reports&r=ab-ranker-v2', { viewport: { width: 390, height: 844 }, scale: 2 })
     await shoot('104_labeling_ops_scatter_hover', 'page=reports&r=labeling-ops&wk=2026-07-06', { section: '처리 속도 × 정확도', hover: [0.85, 0.6] })
+    for (const [n, q] of [
+      ['112_search_compare_linked', 'hiphop'],
+      ['113_search_compare_alias', '연남'],
+      ['114_search_compare_order', '일렉트로닉'],
+      ['115_search_compare_prefix', 'am'],
+      ['116_search_compare_unresolved', '소금무'],
+    ])
+      await shoot(n, `page=reports&r=ranker-model&q=${encodeURIComponent(q)}`, { section: '검색어별 비교' })
+    await shoot('117_search_compare_dark', `page=reports&r=ranker-model&q=${encodeURIComponent('홍대 합정 연남')}`, { section: '검색어별 비교', scheme: 'dark' })
+    await shoot('118_search_compare_phone', 'page=reports&r=ranker-model&q=edm', { section: '검색어별 비교', viewport: { width: 390, height: 844 }, scale: 2 })
+    await shoot('119_report_monitoring_dark', 'page=reports&r=search-monitoring', { scheme: 'dark' })
+    await shoot('120_report_monitoring_phone', 'page=reports&r=search-monitoring', { viewport: { width: 390, height: 844 }, scale: 2 })
     await shoot('77_header_phone_metrics', 'page=metrics', { viewport: { width: 390, height: 300 }, scale: 2, wait: 'header', clip: true })
   }
   await browser.close()

@@ -6,6 +6,7 @@ import { BarList } from '../components/charts'
 import { Card, Legend } from '../components/ui'
 import { Block, Bullets, Dataset, Para, SideTable, Spec, type Cell } from './Frame'
 import { REPO } from './registry'
+import SearchCompare from './SearchCompare'
 
 /** 순위 모델 설정. ranker/train.py 의 값과 같아야 한다. */
 const K = 10
@@ -76,10 +77,14 @@ export default function M1({
   pairs,
   queries,
   features,
+  q,
+  setQ,
 }: {
   pairs: RankerEval[]
   queries: RankerQueryEval[]
   features: RankerFeature[]
+  q: string
+  setQ: (q: string) => void
 }) {
   const scores = useMemo(() => queryScores(pairs), [pairs])
   const rel = scores.filter((s) => s.pop != null && s.model != null)
@@ -207,6 +212,7 @@ export default function M1({
             ]}
           />
         </Card>
+        <SearchCompare q={q} setQ={setQ} />
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="묶음별" meta={`NDCG@${K} · 묶음마다 다른 검색어`}>
             <SideTable
@@ -262,6 +268,7 @@ export default function M1({
             '7/6 전 라벨은 기존 랭킹이 결과를 낸 검색어(정식 이름)에만 있다. 줄임말·동네 이름 검색어는 정렬 평가에서 빠졌고, 해석이 맞게 연결되면 같은 정식 이름의 후보·피처로 채점되므로 정렬 품질도 같다고 본다.',
             '라벨 후보는 배치마다 검색어당 최대 12개(노출 결과 + 확장 후보)이고, 여러 배치에 나온 검색어는 후보가 쌓인다. 후보 밖에서 관련 결과를 놓치는지는 이 평가로 알 수 없다.',
             '해석 뒤 0건은 정식 이름이 나오면 결과가 있다고 본 값이다. 오타는 이번 해석으로 고치지 않는다.',
+            '검색어별 비교는 입력한 검색어를 화면에서 바로 해석·채점한다. 모델은 검색어 전체로 다시 맞춘 최종본이라 라벨이 있는 검색어의 NDCG 는 학습에 쓴 라벨로 잰 값이고 위 교차 검증 값보다 높다. 후보는 해석된 정식 이름과 속성이 맞는 영업 중 공간·행사이며, 라벨 후보와 달리 행사를 개최일로 거르지 않는다.',
             `상권·장르·행사 유형 검색어는 정식 이름 수만큼만 있어(관련 후보가 있는 검색어 ${['region', 'genre', 'event_type'].map((it) => rel.filter((s) => s.intent === it).length).join('·')}개) 유형별 차이는 참고용이다.`,
           ]}
         />

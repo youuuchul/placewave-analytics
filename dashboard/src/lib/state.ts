@@ -29,6 +29,7 @@ export interface State {
   page: '' | 'about' | 'data' | 'metrics' | 'reports'
   table: string
   r: string
+  q: string
 }
 
 export const DEFAULTS: State = {
@@ -57,6 +58,7 @@ export const DEFAULTS: State = {
   page: '',
   table: '',
   r: '',
+  q: '',
 }
 
 function read(): State {

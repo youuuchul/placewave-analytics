@@ -331,6 +331,22 @@
         "V05",
         "R03"
       ]
+    },
+    {
+      "id": "searchmon",
+      "name": "검색 적용 뒤 모니터링 (보고서)",
+      "report": true,
+      "question": "새 랭킹을 전체 적용한 뒤에도 검색 지표가 유지되는가, 나빠졌다면 어느 의도 유형인가. 검색 품질 개선 보고서의 적용 뒤 모니터링 단계에서 본다",
+      "users": [
+        "검색",
+        "프로덕트",
+        "데이터 분석"
+      ],
+      "key_metrics": [
+        "Q12",
+        "Q03",
+        "Q08"
+      ]
     }
   ],
   "metrics": [
@@ -2055,6 +2071,53 @@
         "lst_eval_query_batch.top3_tasks"
       ],
       "why": "결과가 나오는지가 아니라 나온 결과가 맞는지. 재색인 회귀 보고서의 회귀 검증에서 본다"
+    },
+    {
+      "id": "Q13",
+      "name": "평균 응답 시간",
+      "tab": "searchmon",
+      "group": "search",
+      "definition": "검색 요청 1건의 서버 응답 시간 평균. 요청 단위 값(p95)은 실험 마트에 실험 기간만 있어, 적용 뒤 구간은 일 마트의 합으로 평균을 본다",
+      "formula": "Σ latency_ms_sum ÷ Σ searches",
+      "unit": "ms",
+      "denominator": "검색 수",
+      "mart_columns": [
+        "agg_search_daily.latency_ms_sum",
+        "agg_search_daily.searches"
+      ],
+      "why": "검색어 해석과 재정렬이 응답을 느리게 하지 않는가",
+      "direction": "down"
+    },
+    {
+      "id": "Q14",
+      "name": "NDCG@10",
+      "tab": "searchmon",
+      "group": "search",
+      "definition": "검색어 하나의 상위 10 결과 순서가 정답 등급 순서에 얼마나 가까운가(0~1). 관련 후보가 있는 검색어만 평균한다. 기존 정렬은 인기순, 순위 모델은 그 검색어 묶음을 빼고 학습한 모델의 점수순",
+      "formula": "DCG@10 ÷ 이상적 DCG@10, DCG@10 = Σ (2^label − 1) ÷ log2(rank + 1), rank ≤ 10",
+      "unit": "검색어",
+      "denominator": "이상적 DCG@10",
+      "mart_columns": [
+        "ml_ranker_pair_eval.label",
+        "ml_ranker_pair_eval.rank_popularity",
+        "ml_ranker_pair_eval.rank_model"
+      ],
+      "why": "결과가 나오는지가 아니라 관련 결과가 위에 오는지. 사람 라벨 기준의 오프라인 값이다"
+    },
+    {
+      "id": "Q15",
+      "name": "해석 연결률",
+      "tab": "searchmon",
+      "group": "search",
+      "definition": "기준선 2주(6/22~7/5)에 기존 랭킹이 결과 0건을 준 요청 중 새 검색어 해석이 정식 이름에 연결한 비중",
+      "formula": "Σ zero_results (query_intent ≠ 'other') ÷ Σ zero_results",
+      "unit": "건",
+      "denominator": "기존 0건 요청",
+      "mart_columns": [
+        "ml_ranker_query_eval.zero_results",
+        "ml_ranker_query_eval.query_intent"
+      ],
+      "why": "결과 0건 중 해석만으로 줄일 수 있는 몫"
     }
   ],
   "axes": [

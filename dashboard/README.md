@@ -24,7 +24,7 @@
 cd dashboard
 npm ci
 npm run dev          # 개발 서버
-npm run build        # tsc + vite build → dist/
+npm run build        # 시연 번들 검사(scripts/check_demo.mjs, 번들이 없거나 피처 목록이 모델과 다르면 중단) → tsc + vite build → dist/
 npm run capture      # dist 를 preview 로 띄워 탭별·페이지별 캡처 → captures/ (gitignore)
 npm run capture -- --all   # + 보기 전환·1일·1년·다크·폰 폭
 ```

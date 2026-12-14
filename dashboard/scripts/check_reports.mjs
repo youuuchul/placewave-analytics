@@ -348,7 +348,83 @@ m1sum.forEach((want, i) => want.forEach((w, j) => eq(`M1 해석[${i}][${j}]`, m1
 const m1b = (await cardRows('② 순위 모델')).map((r) => r.map((x) => x.replace(/−/g, '-')))
 m1nd.forEach(([k, want], i) => want.forEach((w, j) => eq(`M1 NDCG ${k}[${j}]`, m1b[i]?.[j + 1] ?? '', w)))
 
+// O2 — 적용 뒤 모니터링. 일 마트·검색어 마트·배치 × 검색어 마트에서 구간·주별로 다시 센다(화면 reports/Mon1.tsx 와 따로 구현)
+const PH = [['2026-06-01', '2026-07-12'], ['2026-07-27', '2026-08-31'], ['2026-09-01', '2026-09-04'], ['2026-09-05', '2026-09-20']]
+const MK = ['searches', 'zero_result_searches', 'result_searches', 'clicked_searches', 'search_sessions', 'search_sessions_applied', 'latency_ms_sum']
+const span = (f, t, it) => add(search.filter((r) => r.kst_date >= f && r.kst_date <= t && (it == null || r.query_intent === it)), MK)
+const ITS = [null, 'venue_name', 'region', 'genre', 'event_type', 'other']
+const arrow = (a, b) => `${a} → ${b}`
+const zr = (t) => pct(t.zero_result_searches / t.searches)
+const sr = (t) => pct(t.clicked_searches / t.searches)
+const ar = (t) => pct2(t.search_sessions_applied / t.search_sessions)
+const monIntent = ITS.map((it) => {
+  const [a, b] = [0, 1].map((i) => span(...PH[i], it))
+  const k = nd[it ?? 'all']
+  return [n0(b.searches), arrow(zr(a), zr(b)), arrow(sr(a), sr(b)), arrow(ar(a), ar(b)), it === 'other' ? '—' : arrow(f3(avgOf(k[0])), f3(avgOf(k[1])))]
+})
+const monPhase = ITS.map((it) => PH.map(([f, t]) => zr(span(f, t, it))))
+const preT = span(...PH[0])
+const two = (x1, n1, x2, n2) => {
+  const p1 = x1 / n1, p2 = x2 / n2
+  return { d: p2 - p1, hi: p2 - p1 + 1.96 * Math.sqrt((p1 * (1 - p1)) / n1 + (p2 * (1 - p2)) / n2) }
+}
+const pm = (v, digits, unit) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(digits)}${unit}`
+const monWeeks = []
+for (let w = '2026-06-01'; w <= '2026-09-14'; w = addDays(w, 7)) monWeeks.push(w)
+const monGuard = monWeeks.filter((w) => w >= PH[1][0]).map((w) => {
+  const t = span(w, addDays(w, 6))
+  const c = two(preT.clicked_searches, preT.result_searches, t.clicked_searches, t.result_searches)
+  const a = two(preT.search_sessions_applied, preT.search_sessions, t.search_sessions_applied, t.search_sessions)
+  const ms = t.latency_ms_sum / t.searches - preT.latency_ms_sum / preT.searches
+  return [
+    `${pct(t.clicked_searches / t.result_searches)} (${pm(c.d * 100, 1, '%p')})`,
+    c.hi >= 0 ? '통과' : '유의한 하락',
+    `${ar(t)} (${pm(a.d * 100, 2, '%p')})`,
+    a.hi >= 0 ? '통과' : '유의한 하락',
+    `${Math.round(t.latency_ms_sum / t.searches)}ms (${pm(ms, 0, 'ms')})`,
+    ms <= 50 ? '예산 안' : '예산 초과',
+  ]
+})
+const monFailed = monWeeks.map((w) => {
+  const to = addDays(w, 6)
+  const m = new Map()
+  for (const r of query) {
+    if (r.kst_date < w || r.kst_date > to) continue
+    const z = m.get(r.query_norm) ?? { s: 0, z: 0, ev: r.eval_dates }
+    z.s += r.searches
+    z.z += r.zero_result_searches
+    m.set(r.query_norm, z)
+  }
+  const bad = [...m.values()].filter((z) => z.s >= 20 && z.z / z.s >= 0.3)
+  const inEval = bad.filter((z) => (z.ev ?? '').split(',').some((d) => d && d >= w && d <= addDays(to, 7))).length
+  return [n0(span(w, to).searches), `${bad.length}개`, bad.length ? `${inEval}개` : '—']
+})
+const evB = eqb.filter((r) => r.requester === 'search' && r.purpose === 'eval' && r.created_date >= '2026-04-01' && r.created_date <= '2026-09-20')
+const evIds = [...new Set(evB.map((r) => r.batch_id))].sort()
+const evAlways = [...new Set(evB.map((r) => r.query_norm))].filter((q) => evIds.every((id) => evB.some((r) => r.batch_id === id && r.query_norm === q)))
+const monEval = evIds.map((id) => {
+  const rows = evB.filter((r) => r.batch_id === id)
+  const same = rows.filter((r) => evAlways.includes(r.query_norm))
+  const rate = (xs) => pct(xs.reduce((a, r) => a + r.top3_relevant_tasks, 0) / xs.reduce((a, r) => a + r.top3_tasks, 0))
+  return [`${rows.length}개`, n0(rows.reduce((a, r) => a + r.top3_tasks, 0)), rate(rows), rate(same)]
+})
+
+await read('page=reports&r=search-monitoring')
+const monRows = async (key) =>
+  (await page.$$eval(`[data-mon="${key}"] tbody tr`, (trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())))).map((r) =>
+    r.map((x) => x.replace(/−/g, '-')),
+  )
+const cmpRows = (name, got, want) => {
+  eq(`${name} 행 수`, String(got.length), String(want.length))
+  want.forEach((row, i) => row.forEach((w, j) => eq(`${name}[${i}][${j}]`, got[i]?.[j + 1] ?? '', w)))
+}
+cmpRows('O2 의도 유형', await monRows('intent'), monIntent)
+cmpRows('O2 구간별 0건', await monRows('phase'), monPhase)
+cmpRows('O2 가드레일', await monRows('guard'), monGuard)
+cmpRows('O2 실패 검색어', await monRows('failed'), monFailed)
+cmpRows('O2 상위 3위', await monRows('eval'), monEval)
+
 await browser.close()
-console.log(`보고서 D1 · M1 · E1 설계서 · 진행 점검 · 결과 보고 · X1 · I1 · 비교 값 ${n}개 · 불일치 ${fails.length}개`)
+console.log(`보고서 D1 · M1 · E1 설계서 · 진행 점검 · 결과 보고 · X1 · I1 · O2 · 비교 값 ${n}개 · 불일치 ${fails.length}개`)
 for (const f of fails) console.log('  ', f)
 process.exit(fails.length ? 1 : 0)

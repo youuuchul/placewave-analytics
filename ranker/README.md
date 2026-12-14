@@ -114,3 +114,33 @@ macOS 는 LightGBM 이 OpenMP 를 쓰므로 한 번 `brew install libomp`.
 - 라벨 후보는 배치마다 검색어당 최대 12개(노출 결과 + 확장 후보)라 전체 후보보다 좁다.
 - 오프라인 NDCG 는 사람 라벨 기준이다. 실제 클릭·신청은 A/B(보고서 5~7단계)로 본다.
 - 클릭 로그로 학습하려면 위치 편향 보정(노출 순위별 확인 확률 추정)이 필요해 이번에는 사람 라벨만 썼다.
+
+## 8. 검색어별 비교 시연
+
+순위 모델 보고서(M1)의 `검색어별 비교` 카드는 입력한 검색어를 브라우저 안에서 해석하고 LightGBM 모델 파일을 직접 평가해 기존 랭킹과 새 랭킹 상위 10개를 나란히 보여 준다. 서버 호출은 없고, 화면이 읽는 번들은 `ranker/export_demo.py` 가 만든다. 엔진은 `dashboard/src/lib/searchDemo.ts`.
+
+번들(`dashboard/public/demo/`)에 넣는 것은 입력뿐이다. 순위(결과)는 넣지 않고 화면이 계산한다.
+
+- 후보 원장: 공간·행사 속성과 좌표 (`search_demo.json`)
+- 동의어 사전과 상권 중심
+- 후보별 인기
+- 범주 사전
+- 모델 파일: `ranker/artifacts/model.txt` 사본 (`model.txt`)
+- 정답 등급은 NDCG@10 을 세는 평가용으로만 넣는다
+
+명령(저장소 루트):
+
+    uv run --group ml python -m ranker.export_demo                 # BigQuery 에서 읽어 번들 만들기
+    uv run --group ml python -m ranker.export_demo --cache         # data/model/demo_*.csv 캐시로
+    uv run --group ml python -m ranker.test_demo_parity            # 브라우저 엔진 = 원본 파이썬 대조
+    uv run --group ml python -m ranker.test_demo_parity --cache    # 캐시로
+
+번들이 지금 입력과 다르면 일치 테스트가 멈추므로 `export_demo` 를 먼저 다시 실행한다. 로컬 확인은 `dashboard/` 에서 `npm run build && npm run preview`. `npm run build` 는 `scripts/check_demo.mjs` 를 먼저 돌려 번들 파일이 없거나 피처 목록이 모델과 다르면 빌드를 멈춘다.
+
+일치 테스트가 보는 것(하나라도 어긋나면 exit 1):
+
+1. 해석: 검색 로그·학습 쌍의 검색어 전부에서 정식 이름·의도 유형·기존 랭킹 일치 여부가 `raw.ml_query_parse` 와 같다
+2. 학습 쌍 점수·순위: 학습 쌍 전부를 같은 `model.txt` 로 채점해 검색어 안 순위가 같고 점수 차이가 허용 오차 안이다
+3. 검색 결과: 같은 검색어 전부와 손으로 넣는 변형에서 결과 수, 상위 10의 후보·순서, NDCG@10 이 같다
+
+최근 결과: 해석 2,139개, 학습 쌍 11,195쌍(검색어 563개), 검색 2,153개, 불일치 0.

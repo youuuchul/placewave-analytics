@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/check_demo.mjs && tsc -b && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "capture": "node scripts/capture.mjs",
     "check:reports": "node scripts/check_reports.mjs"
