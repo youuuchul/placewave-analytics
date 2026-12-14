@@ -131,10 +131,10 @@ export default function M1({
 
   return (
     <>
-      <Block title="범위: 한 것 · 실험 범위 · 실서비스라면">
+      <Block title="실서비스 검색 시스템 구성도">
         <img
-          src={`${import.meta.env.BASE_URL}img/search_scope_framework.png`}
-          alt="검색 개선 단계별로 Placewave 에서 한 것, 실험 범위라 안 한 것, 실서비스라면 더할 것"
+          src={`${import.meta.env.BASE_URL}img/search_system_architecture.png`}
+          alt="실서비스 검색 시스템 구성도. 온라인: 검색어 → 검색어 이해 → 후보 검색 → 순위 모델 → 결과 → 사용자 행동. 오프라인: 로그 → 라벨 → 학습·평가 → A/B → 배포, 로그 → 사전 마이닝 → 사전 갱신. 실선은 Placewave 구현, 점선은 미구현"
           className="w-full rounded-lg border border-line"
           loading="lazy"
         />
